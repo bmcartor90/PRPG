@@ -1,6 +1,6 @@
 # Doors and openings
 
-Sheets as received, in `source/`. Not cut or used yet. The design treats a door as a pair: press up at one to arrive at its partner (`docs/design.md`, "Map size, doors and edges").
+Sheets as received, in `source/`. Not cut or used yet. The design treats a door as a pair: press interact at one to arrive at its partner (`docs/design.md`, "Map size, doors and edges").
 
 | File | Pieces | Background | Verdict |
 |---|---|---|---|
@@ -19,4 +19,4 @@ Sheets as received, in `source/`. Not cut or used yet. The design treats a door 
 
 ## Size in the game (agreed 2026-11-19)
 
-Every doorway's opening is **2.4 tiles tall**, so a 1.9-tile character walks through with headroom. The door's width, the stretch you can enter from, is **1.25 tiles**. Each sheet is scaled to fit: the plain doors about 1.33 times (their opening is about 150 x 290 pixels), the locked doors about 1.1 times. At 160 pixels a tile, the plain door's whole arch is then about 2.4 x 2.8 tiles.
+**Decided (Brad, 2026-12-01):** doors are one regular size and the characters are drawn to fit it. The 2.4-tile opening is correct: "Let's make that law." Every doorway's opening is **2.4 tiles tall**, so a 1.9-tile character walks through with headroom. The door's width, the stretch you can enter from, is **1.25 tiles**. Each sheet is scaled to fit: the plain doors about 1.33 times (their opening is about 150 x 290 pixels), the locked doors about 1.1 times. At 160 pixels a tile, the plain door's whole arch is then about 2.4 x 2.8 tiles.

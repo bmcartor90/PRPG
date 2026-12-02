@@ -2,7 +2,9 @@
 
 One folder per monster, sheets as received in `source/`. None are cut or in the lab yet: the lab has no monsters.
 
-## Size in the game (agreed 2026-11-19)
+## Size in the game (proposed 2026-11-19, not decided)
+
+Brad, 2026-12-01: "I don't think we've decided on the monster sizes." These are the sizes the stored sheets are cut at, not a rule.
 
 Scaled at the characters' 160 pixels a tile unless noted:
 

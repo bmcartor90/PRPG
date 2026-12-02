@@ -34,9 +34,11 @@ Same brief. `gemini/test1_ledge_pullup.jpg`. Gemini said it had not looked at th
 - Black grid lines are still painted in (labels are gone). JPEG on magenta, leaving a magenta fringe that needs trimming when cut.
 - Summary of the three: ChatGPT holds the camera and the motion but not the look; Gemini holds the look but not the camera. Next: give Gemini ChatGPT's sheet as the pose guide.
 
-## Decision, 2026-11-23: ChatGPT draws the characters
+## ChatGPT draws the characters (Brad, 2026-11-23; status since 2026-11-30 below)
 
-Brad chose ChatGPT's version of Lucca over matching the Meshy look: a camera that holds matters more than keeping the old drawing, and the story can be written around any character. Gemini is dropped.
+**Status.** Brad, 2026-11-30: "GPT seems to be better, but that hasn't been proven yet. We are probably not using any of these models in the final design, so the finer points don't matter. We are experimenting to figure out workflow." Brad, 2026-12-01: ChatGPT is the tool for sprites from here on, the assassin vine included. Lucca, Nina and Ramorand are practice characters: they carry lore from Manifold that won't fit the finished game. What is being built is the method, so that the characters the game will really use can be made right from the start. So their looks are not polished further: which Lucca, the lightning sword and Nina's gear are parked. A frame that is plainly broken still fails.
+
+Earlier, on 2026-11-23, Brad chose ChatGPT's version of Lucca over matching the Meshy look: a camera that holds matters more than keeping the old drawing, and the story can be written around any character. Gemini is dropped.
 
 - `chatgpt/lucca_v2_anchor.png` is the standing frame from test 1, enlarged, as the provisional reference picture for new requests.
 - Not yet proven: that ChatGPT keeps him the same from sheet to sheet and in a new chat, and that it can animate the far arm. Both get tested before the Meshy sheets are retired.
