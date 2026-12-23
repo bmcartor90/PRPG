@@ -11,7 +11,7 @@ const add=on=>{ g.globalCompositeOperation=on?'lighter':'source-over'; };
 
 // ================================================= setting up
 VIEW.init=function(canvasEl,level){ cv=canvasEl; L=level; T=G.TUNING; R0L=Object.assign({},L,{boxes:L.boxes.filter(b=>!(b[4]>=2))});     // the painted world leaves out the briar knots: they break
-   ST=G.ST; EV=G.EV; g=cv.getContext('2d',{alpha:false,desynchronized:!ART.soft,willReadFrequently:ART.soft}); items=ART.playItems(R0L,T.hookLen||1.5); world(); };
+   ST=G.ST; EV=G.EV; g=cv.getContext('2d',{alpha:false,willReadFrequently:ART.soft}); items=ART.playItems(R0L,T.hookLen||1.5); world(); };
 function world(){ const x0=L.bounds[0], n=Math.ceil(L.bounds[2]-x0)+1; let a=[]; for(let i=0;i<n;i++)a.push(Math.min(floorAt(L,x0+i),waterOver(L,x0+i)-1)); for(let p=0;p<3;p++){ const b=[]; for(let i=0;i<n;i++){ let t=0,c=0; for(let j=-14;j<=14;j++){ t+=a[clamp(i+j,0,n-1)]; c++; } b.push(t/c); } a=b; } alt=a;
   colTop=[]; for(let i=0;i<n;i++){ const x=x0+i; let y=Math.min(floorAt(L,x-1),floorAt(L,x),floorAt(L,x+1),floorAt(L,x+.5))-1; for(const b of R0L.boxes)if(x+2>b[0]&&x-1<b[2])y=Math.min(y,b[1]-1); for(const v of[...L.vines,...L.hooks])if(Math.abs(v[0]-x)<8)y=Math.min(y,v[1]-4); for(const l of L.lines)if(Math.abs(l[0]-x)<4||Math.abs(l[2]-x)<4)y=Math.min(y,l[1]-3,l[3]-3); colTop.push(y); }
   // reeds and grass clumps that bend, where there is room
