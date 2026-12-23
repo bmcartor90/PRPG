@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The simulation files use only C# 9, so Unity can compile the same source. Program.cs is the checker and stays out of Unity. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>Lamplight</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <!-- until a file is ported, an empty stand-in lets the rest compile -->
+  <PropertyGroup Condition="!Exists('Toys.cs')"><DefineConstants>$(DefineConstants);NO_TOYS</DefineConstants></PropertyGroup>
+  <PropertyGroup Condition="!Exists('Foes.cs')"><DefineConstants>$(DefineConstants);NO_FOES</DefineConstants></PropertyGroup>
+</Project>

@@ -1,0 +1,3 @@
+const G=require('./load.js'),L=G.LEVEL,T=G.TUNING,X=[50,70,112,148,183,213,264,304,360,380,402,464,497];
+const run=(f,max)=>{const s=G.makeState(L),I=G.input(),a=[];for(let k=0;k<max*60&&!s.done;k++){f(s,I);G.step(s,I,T,L);while(a.length<X.length&&s.x>X[a.length])a.push((s.n/60).toFixed(0))}return a.join(' ')+' | '+(s.done?(s.n/60).toFixed(1):'no @'+s.x.toFixed(0)+','+s.y.toFixed(0))+' hits '+s.hits};
+console.log('marks',X.join(' '));for(const b of ['fluent','plain','burster','swordsman','attract'])console.log(b.padEnd(10),run((s,I)=>G.bots[b](s,I,L),100));for(const [a,b] of [[6,12],[10,20],[15,30],[12,40],[5,50]]){console.log('masher',a,b,run((s,I)=>G.bots.masher(s,I,a,b),240));console.log('clumsy',a,b,run((s,I)=>G.bots.clumsy(s,I,a,b,26),240));}

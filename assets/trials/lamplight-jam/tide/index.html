@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tide: the world is the toy</title>
+<meta name="claude:search" content="A playable platformer in a rainy bamboo gorge where ropes, bamboo bows, gutters and the river push back against her weight. Keyboard and touch; it plays itself until you press a key."><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#17363a;--paper:#eef4dc;--red:#c8402b}*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 "Trebuchet MS","Gill Sans",sans-serif;overflow-x:clip}
+#wrap{position:relative}#stage{display:block;width:100%;height:min(76vh,780px);min-height:430px;outline:0;background:#bfe0c6;touch-action:none}
+#call{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fdf6d8;padding:8px 18px;border-radius:4px;font-size:16px;white-space:nowrap;pointer-events:none}#call[hidden]{display:none}
+.pad{display:flex;gap:10px;justify-content:space-between;padding:12px 14px 4px;max-width:900px;margin:auto}.pad div{display:flex;gap:10px}button{font:inherit;font-weight:700;color:#fdf6d8;background:var(--ink);border:0;border-radius:6px;min-height:52px;padding:0 20px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}button.on{background:var(--red)}button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.in{max-width:900px;margin:auto;padding:14px 14px 40px}h1{font-size:28px;line-height:1.15;margin:8px 0 6px}p{margin:0 0 10px;max-width:62ch}.row{display:flex;gap:10px;flex-wrap:wrap}.row button{min-height:44px;background:#3c6a68}
+@media(max-width:560px){#stage{height:62vh}button{padding:0 14px}}
+</style></head><body>
+<div id="wrap"><canvas id="stage" tabindex="0" aria-label="Tide, a playable platforming sample. Arrow keys move, Space jumps, Down makes her heavy."></canvas><div id="call">Playing itself. Press any arrow key or button.</div></div>
+<div class="pad"><div><button data-k="left">Left</button><button data-k="right">Right</button></div><div><button data-k="down">Down</button><button data-k="jump">Jump</button></div></div>
+<div class="in"><h1>Push it down and it throws you up</h1><p>Arrows or WASD to move, Space or Up to jump. Hold Down to throw your weight into whatever you are on: ropes, bridges, the bamboo bow, the gutter, even the river. You can press jump early. The world waits and throws you at the best moment.</p><p>There is no double jump and no dash. Pushing into a wall while you jump climbs it, so a fall costs time and never a restart. Five chimes hang where only a good throw reaches.</p><div class="row"><button id="again">Start over</button><button id="watch">Watch it play</button></div></div>
+<script src="sim.js"></script><script src="bot.js"></script><script src="hero.js"></script><script src="view.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('stage'),L=SIM.LEVEL,T=SIM.TUNING,K={left:0,right:0,jump:0,down:0},I={left:false,right:false,jump:false,down:false};let s=SIM.createState(L),auto=true,last=0,acc=0,end=0,lag=16;
+const reset=()=>{s=SIM.createState(L);end=0;VIEW.reset()},take=()=>{if(auto){auto=false;$('call').hidden=true;reset()}};
+function one(){if(auto)bot(s,L,I);else for(const k in I)I[k]=!!K[k];SIM.step(s,I,T,L);VIEW.tick(s);if(s.done&&++end>(auto?240:420)){auto?reset():0}}
+function frame(ms){let dt=Math.min(.1,(ms-last)/1000||0);last=ms;lag+=(dt*1e3-lag)*.02;if(lag>27){VIEW.slow();lag=12}   // a slow machine gets a softer picture, never a slower game
+ if(dt>.0145&&dt<.0188)dt=1/60;acc+=dt;let n=0;while(acc>=1/60-1e-5&&n<5){one();acc-=1/60;n++}if(n>=5)acc=0;if(n)VIEW.draw(s,true);requestAnimationFrame(frame)}
+const map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'jump',w:'jump',' ':'jump',ArrowDown:'down',s:'down'},key=e=>map[e.key.length==1?e.key.toLowerCase():e.key];
+addEventListener('keydown',e=>{const k=key(e);if(e.key=='r'){auto=false;$('call').hidden=true;reset();return}if(!k||e.ctrlKey||e.metaKey||e.altKey||(e.target.tagName=='BUTTON'&&e.key==' '))return;e.preventDefault();take();K[k]=1});addEventListener('keyup',e=>{const k=key(e);if(k)K[k]=0});addEventListener('blur',()=>{for(const k in K)K[k]=0});
+for(const b of document.querySelectorAll('[data-k]')){const up=()=>{K[b.dataset.k]=0;b.classList.remove('on')};b.addEventListener('pointerdown',e=>{e.preventDefault();take();K[b.dataset.k]=1;b.classList.add('on')});for(const n of['pointerup','pointerleave','pointercancel'])b.addEventListener(n,up);b.addEventListener('contextmenu',e=>e.preventDefault())}
+$('again').onclick=()=>{auto=false;$('call').hidden=true;reset();cv.focus()};$('watch').onclick=()=>{auto=true;$('call').hidden=false;reset()};
+VIEW.init(cv);new ResizeObserver(VIEW.size).observe(cv);window.TIDE={one,draw:()=>VIEW.draw(s,true),get s(){return s},set auto(v){auto=v},K,reset};if(!window.HOLD)requestAnimationFrame(frame);
+}
+</script></body></html>

@@ -1,0 +1,2 @@
+// The real game, with stand-ins only for files that do not exist yet.
+const fs=require('fs'),F='/home/claude/jam/final/'; require(F+'core.js'); for(const n of ['toys','foes']) require(fs.existsSync(F+n+'.js')?F+n+'.js':__dirname+'/standin_'+n+'.js'); require(F+'level.js'); require(F+'bots.js'); if(G.TUNING.vineReach>2){ console.log('(harness: vineReach clash patched)'); const Q=fs.readFileSync(F+'foes.js','utf8').replace(/vineReach/g,'foeVineReach'); (0,eval)(Q.replace(/if\(typeof module[^\n]*/,'')); G.TUNING.vineReach=.72; } module.exports=globalThis.G;

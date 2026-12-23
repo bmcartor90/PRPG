@@ -1,0 +1,80 @@
+// node test_briar.js : monsters, sword, stab, guard, bash, being hit, the heart. Real core.js, toys.js, foes.js, level.js.
+const G=require('./sim.js'), T=G.TUNING, ST=G.ST, EV=G.EV, VK=G.VK, HK=G.HK, BK=G.BK; let bad=0; const say=(ok,t)=>{ if(!ok)bad++; console.log((ok?'PASS  ':'FAIL  ')+t); };
+const flat=(foes,o)=>Object.assign({start:[2,0],bounds:[-2,-60,300,20],floor:[[-10,0],[310,0]],boxes:[],ropes:[],vines:[],lines:[],bows:[],hooks:[],water:[],lamps:[],leaves:[],foes,checks:[[1,0]]},o||{});
+const KEYS={r:['x',1],l:['x',-1],d:['y',1],u:['y',-1],j:['jump',true],s:['sword',true],b:['shield',true],w:['swap',true]};
+// plan: [['r s',10],...]  buttons held for so many steps
+function play(L,set,plan,pre){ const s=G.makeState(L),I=G.input(),log=[]; Object.assign(s,set||{}); if(pre)pre(s); let ev=0; for(const [k,n] of plan)for(let i=0;i<n;i++){ I.x=I.y=0; I.jump=I.sword=I.shield=I.swap=false; for(const q of k.split(' '))if(KEYS[q])I[KEYS[q][0]]=KEYS[q][1]; G.step(s,I,T,L); ev|=s.ev; log.push({ev:s.ev,x:s.x,y:s.y,vx:s.vx,vy:s.vy,st:s.st,heat:s.heat,burst:s.burst,atk:s.atk,h0:s.hands[0],h1:s.hands[1],fk:s.fk[0],hp:s.fhp[0],ex:s.ex}); } return {s,log,ev,at:e=>log.find(q=>q.ev&e)}; }
+const fk=(i,k,x,d,y)=>s=>{ s.fk[i]=k; s.ft[i]=0; if(x!==undefined)s.fx[i]=x; if(d)s.fd[i]=d; if(y!==undefined){ s.fy[i]=y; s.flen[i]=Math.hypot(s.fx[i]-20,y+9); } };
+const HOG=[[2,20,0,5,60]], VINE=[[1,20,-9,2,1]], POST=[[3,20,-2.2,0,0]]; let r,q;
+// ---- sword
+r=play(flat([]),{},[['r',40],['r s',3],['r',20]]); q=r.at(EV.CUT); say(r.at(EV.DRAW)===q&&q.atk===1&&q.vx>12,`the draw is the first cut, and it carries her: ${r.log[38].vx.toFixed(1)} to ${q.vx.toFixed(1)} tiles/s`);
+r=play(flat(HOG),{vx:9},[['r s',6],['r',12]],fk(0,HK.SKID,4.4,-1)); q=r.at(EV.HIT); say(q&&r.s.fhp[0]===0&&q.vx>13&&r.s.heat===2,`a hit speeds her on (${q&&q.vx.toFixed(1)}) and adds a heat`);
+r=play(flat(HOG),{x:16.8,y:-1.4,vx:8,st:ST.AIR,burst:0},[['r s',12]],fk(0,HK.SKID,19.2,-1)); q=r.at(EV.HIT); say(q&&q.burst===1&&q.vy<-6,'a hit in the air gives the burst back and lifts her');
+r=play(flat(HOG),{x:20,y:-4,vy:2,st:ST.AIR,burst:0},[['d',1],['d s',2],['d',14]],fk(0,HK.WALK,20,1)); q=r.at(EV.BOUNCE); say(q&&q.vy<-16&&q.burst===1&&r.s.fk[0]===HK.FLIP&&!(r.ev&EV.HURT),`a stab bounces her off the hog at ${q&&q.vy.toFixed(1)} and turns it on its back, unhurt`);
+r=play(flat(HOG),{x:18,face:1},[['s',8]],fk(0,HK.TELL,19.9,-1)); say(r.ev&EV.CLANG&&r.s.fhp[0]===1,'a cut from the front rings off its brow and does nothing');
+r=play(flat(HOG),{x:18,face:1},[['s',8]],fk(0,HK.WALK,19.9,1)); say(r.s.fhp[0]===0,'the same cut from behind kills it');
+for(const h of [0,1]){ r=play(flat([]),{swordHand:h},[['r',30],['r s',2],['r',30]]); const a=r.s.hands[h]===1; r=play(flat([]),{swordHand:h},[['b',20]]); if(!a||r.s.hands[1-h]!==2)say(false,'hand '+h); } say(true,'sword and shield are drawn in either hand, by swordHand');
+// ---- vine
+r=play(flat(VINE),{x:12},[['r',200]]); const tell=r.log.findIndex(o=>o.fk===VK.TELL), bite=r.log.findIndex(o=>o.ev&EV.BITE); say(tell>0&&Math.abs((bite-tell)/60-T.foeVineTell)<.04&&r.ev&EV.TURNGOLD,`the vine shows its aim ${((bite-tell)/60).toFixed(2)} s before it bites, then sticks and turns gold`);
+r=play(flat(VINE),{x:19},[['',140]]); say(r.ev&EV.HURT,'standing still under it, she is bitten');
+r=play(flat(VINE),{x:16,y:-1.5,vx:9,vy:-9,st:ST.AIR},[['r j',30]],fk(0,VK.STUCK,17,-1,-.5)); say(r.at(EV.CATCH)&&r.log.some(o=>o.st===ST.FOEVINE&&o.h0===3&&o.h1===3),'a stuck vine is caught with both hands');
+const L1=flat(VINE); r=play(L1,{x:16,y:-1.5,vx:9,vy:-9,st:ST.AIR},[['r j',12],['r',26],['r j',4],['r',4]],fk(0,VK.STUCK,17,-1,-.5)); q=r.at(EV.FLING); say(q&&q.vx>9,`and flings her on at ${q&&q.vx.toFixed(1)}, ${q&&(-q.vy).toFixed(1)} up`);
+r=play(flat([...VINE,[1,24,-9,2,1]]),{x:16,y:-1.5,vx:9,vy:-9,st:ST.AIR,hands:[1,0]},[['r j',10],['r s',14]],s=>{ fk(0,VK.STUCK,17,-1,-.5)(s); s.fk[1]=VK.STUCK; s.fx[1]=18.6; s.fy[1]=-1; }); say(r.log.some(o=>o.st===ST.FOEVINE&&o.h0===1&&o.h1===3)&&r.s.fhp[1]===0&&r.s.fhp[0]===1&&r.s.st===ST.FOEVINE,'with the sword out she hangs by the other hand, and cuts a second vine without letting go');
+r=play(flat(VINE),{x:15.4,vx:9},[['r s',12]],fk(0,VK.STUCK,17.5,-1,-.2)); say(r.s.fk[0]===VK.CUT&&r.s.vx>12,'a stuck vine can be cut in passing');
+// ---- guard and bash
+const charge=fk(0,HK.CHARGE,21,-1);
+r=play(flat(HOG),{x:17,face:1},[['b',60]],charge); say(r.ev&EV.BLOCK&&!(r.ev&EV.HURT),'a held shield takes the charge; it only shoves her back');
+r=play(flat(HOG),{x:17,face:1},[['',9],['b',20]],charge); say(r.ev&EV.BASH&&r.s.fk[0]===HK.FLIP,'a guard raised at the last moment turns the hog over');
+r=play(flat(HOG),{x:17,face:1},[['',40]],charge); say(r.ev&EV.HURT,'with no shield the same charge hits her');
+r=play(flat(HOG),{x:17,vx:9},[['r b',2],['r',14]],fk(0,HK.WALK,19.6,-1)); say(r.ev&EV.BASH&&r.s.fk[0]===HK.FLIP&&!(r.ev&EV.HURT),'a burst goes through the hog and turns it over');
+r=play(flat(HOG),{x:20,y:-4,vy:1,st:ST.AIR},[['',30]],fk(0,HK.FLIP,20,-1)); q=r.at(EV.BOUNCE); say(q&&q.vy<-18,`its gold belly throws her up at ${q&&(-q.vy).toFixed(1)}`);
+r=play(flat(VINE),{x:18,face:1},[['b',90]]); say(r.ev&EV.BLOCK&&!(r.ev&EV.HURT)&&r.log.some(o=>o.fk===VK.STUCK),'a held shield stops the bite and leaves the vine stuck');
+{ const h=T.ruleHeat, b=T.ruleBurst; T.ruleBurst=0; T.ruleHeat=0; r=play(flat(HOG),{x:18,face:1},[['b',12]],fk(0,HK.WALK,19.8,-1)); const a=r.ev&EV.BASH&&r.s.fk[0]===HK.FLIP; q=play(flat(HOG),{x:17,heat:0},[['',40]],charge); say(a&&q.ev&EV.HURT&&!q.log.some(o=>o.st===ST.DOWNED),'rules off (no heat, no burst): raising the shield still bashes, and a hit never sends her back'); T.ruleHeat=h; T.ruleBurst=b; if(h===undefined)delete T.ruleHeat; if(b===undefined)delete T.ruleBurst; }
+// ---- being hit
+r=play(flat(HOG),{x:17,heat:4},[['',40]],charge); q=r.at(EV.HURT); say(q.heat===2&&q.vx<0,'a hit costs two heat and a knock');
+r=play(flat(HOG,{checks:[[1,0],[9,0]]}),{x:17,heat:0,cp:1},[['',16],['',50]],charge); const d0=r.log.findIndex(o=>o.st===ST.DOWNED), d1=r.log.findIndex((o,i)=>i>d0&&o.st===ST.GROUND); say(T.ruleHeat===0||d0>0&&d1>d0&&(d1-d0)/60<.7&&Math.abs(r.log[d1].x-9)<.5,`with no heat a hit drops her back; controls return after ${((d1-d0)/60).toFixed(2)} s`);
+// ---- heart: opens to hits, no waiting, no way round
+r=play(flat(POST),{x:18.2,face:1,inv:9},[['s',1]].concat(...Array(60).fill([['s',3],['',2]]))); let hits=r.log.filter(o=>o.ev&EV.HEARTHIT).length, last=r.log.findIndex(o=>o.hp<=0); say(last>0&&last/60<3,`the heart opens to hits: ${hits} cuts end it, the last after ${(last/60).toFixed(1)} s with nothing to wait for`);
+r=play(flat(POST),{x:18.4,face:1,heat:5},[].concat(...Array(8).fill([['s',3],['',2]]),[['',50]])); say(r.ev&EV.HURT,'but whoever stands there cutting is lashed');
+r=play(flat(POST),{x:18.2,face:1,heat:5},[],s=>0); { const L=flat(POST),s=G.makeState(L),I=G.input(); s.x=18.3; let par=0,hurt=0,n=0; for(;n<600&&s.fhp[0]>0;n++){ const t=s.fk[0]===BK.TELL&&s.ft[0]>T.heartTell-.08||s.fk[0]===BK.LASH; I.x=s.x<18?1:0; I.sword=!t&&!(s.fk[0]===BK.TELL&&s.ft[0]>.2)&&n%5<3&&s.x>17.5; I.shield=t; I.jump=false; G.step(s,I,T,L); if(s.ev&EV.HURT)hurt++; if(s.fk[0]===BK.REEL)par=1; } say(par&&!hurt&&s.fhp[0]<=0,`guard at the lash and it reels, open to double cuts: done in ${(n/60).toFixed(1)} s, hurt ${hurt} times`); }
+{ let through=0,top=0; for(let c=0;c<24;c++){ const L=flat(POST,{lamps:[[20,0,1]]}),s=G.makeState(L),I=G.input(); s.x=14; for(let n=0;n<3600;n++){ I.x=1; I.y=c%3===1?-1:0; I.sword=false; I.jump=n%(8+c*2)<4+c; I.shield=c>11&&n%(17+c)<3; if(c>11)break; G.step(s,I,T,L); if(s.x>21||s.done)through++; top=Math.min(top,s.y); } } say(!through,`nobody gets round it: twelve minutes of running and jumping at it, never past x+1 and never finished (highest ${(-top).toFixed(1)} tiles)`); }
+// ---- fighting well beats running past. Same start, same end line, same heat; each side gets its best of a grid of timings.
+function race(L,x0,x1,set,fight,a,b,past){ const s=G.makeState(L),I=G.input(); Object.assign(s,set); s.x=x0; s.y=G.support(s,L,x0,L.start2||set.y||0,T); let hurt=0,used=false; for(let n=0;n<1500;n++){
+    let foe=-1,fd=99; for(let i=0;i<L.foes.length;i++)if(s.fhp[i]>0){ const d=s.fx[i]-s.x; if(d>-1.2&&d<fd&&Math.abs(L.foes[i][2]-s.y)<9){ fd=d; foe=i; } } const kind=foe>=0?L.foes[foe][0]:0;
+    I.x=1; I.y=0; I.jump=I.sword=I.shield=false; const tap=s.n%5<3;
+    if(!fight){ if(kind===2&&fd<a&&fd>0&&(s.st===ST.GROUND||s.vy<0)&&s.fk[foe]!==HK.DEAD)I.jump=true; if(kind===1&&s.fk[foe]===VK.TELL&&s.ft[foe]>b)I.jump=true; }
+    else if(kind===2){ if(s.fk[foe]===HK.FLIP||s.fk[foe]===HK.SKID||s.fd[foe]>0)I.sword=fd<2.4&&tap; else if(s.burst>0&&fd<a&&fd>0)I.shield=tap; else if(s.st===ST.AIR&&Math.abs(fd)<1){ I.y=1; I.sword=tap; } }
+    else if(kind===1){ if((s.fk[foe]===VK.STUCK||s.fk[foe]===VK.LUNGE||s.fk[foe]===VK.TELL&&s.ft[foe]>T.foeVineTell-.1)&&s.fx[foe]-s.x<b*12)I.sword=tap; }
+    if(s.st===ST.FOEVINE)I.jump=s.th>.5&&tap; if(s.st===ST.WALL)I.jump=tap;
+    if(past&&s.st===ST.AIR)I.y=1;                                  // Down in the air: she catches nothing
+    G.step(s,I,T,L); if(s.ev&EV.HURT)hurt++; if(s.st===ST.FOEVINE||s.ev&(EV.HIT|EV.BASH|EV.BOUNCE))used=true; if(s.x>=x1)return {t:n/60,hurt,used,kills:s.kills,heat:s.heat,vx:s.vx}; } return {t:99,hurt}; }
+function best(L,x0,x1,set,fight,past){ let w=null; for(let a=1.6;a<=6.4;a+=.4)for(let b=.05;b<=.5;b+=.09){ const o=race(L,x0,x1,set,fight,a,b,past); if(past&&(o.used||o.t>=99))continue; if(!w||o.t<w.t)w=o; } return w; }      // past: only runs that took nothing from a monster, no swing and no bounce
+{ const L=flat([[2,30,0,20,42],[1,52,-7,2,1],[2,72,0,62,84]]), set={heat:1,vx:9}, f=best(L,8,110,set,true), sw=best(L,8,110,set,false), p=best(L,8,110,set,false,true), e=race(flat([]),8,110,set,false,3,.2);
+  say(p&&f.kills>=3&&f.t<p.t-.4&&f.t<e.t-.4&&sw.t<p.t-.4,`two hogs and a vine, 102 tiles: killing them ${f.t.toFixed(2)} s, swinging on the vine and jumping the hogs ${sw.t.toFixed(2)} s, taking nothing from them ${p?p.t.toFixed(2):'never'} s, the same track empty ${e.t.toFixed(2)} s`); }
+{ const L=G.LEVEL, h=L.foes.findIndex(f=>f[0]===2), v=L.foes.findIndex(f=>f[0]===1), x0=L.foes[v][1]-11, x1=L.foes[h][4]+1, set={heat:2,vx:9,y:L.foes[h][2]-.5}; const f=best(L,x0,x1,set,true), n=best(L,x0,x1,set,false); say(f.t<n.t-.1&&f.kills>=1,`in the real level, x ${x0} to ${x1}: fighting ${f.t.toFixed(2)} s (${f.kills} kills, heat ${f.heat}), running past ${n.t.toFixed(2)} s (heat ${n.heat})`); }
+{ if(!G.bots)require('./bots.js'); const L=G.LEVEL, hx=L.foes[L.foes.findIndex(f=>f[0]===3)][1];
+function fighter(s,I,L,o){ G.bots.fluent(s,I,L); if(s.st>ST.BURST&&s.st!==ST.FOEVINE)return; const tap=s.n%5<3; let foe=-1,fd=99; for(let i=0;i<L.foes.length;i++)if(s.fhp[i]>0){const d=s.fx[i]-s.x;if(d>-1&&d<fd&&Math.abs(s.fy[i]-s.y)<4){fd=d;foe=i}} if(foe<0)return; const k=L.foes[foe][0],f=s.fk[foe],t=s.ft[foe];
+ if(k===2&&o.h){ if(s.st===ST.GROUND){ if(f>=3||s.fd[foe]>0){I.jump=false;I.sword=fd<2.6&&tap;} else if(fd<o.hd&&fd>0){I.jump=false;I.y=0;I.shield=s.burst>0&&tap;} else if(fd<7)I.jump=false; } else if(s.st===ST.AIR&&fd<2.4&&(f>=3)&&s.vy>-6){I.y=0;I.sword=tap;} }
+ if(k===1&&o.v&&(f===2||f===1&&t>.42)&&fd<4&&fd>0){I.sword=tap;}
+ if(k===1&&o.v&&f===3&&fd<2.4&&fd>-.5&&s.st!==ST.FOEVINE)I.sword=tap;
+ if(k===3&&o.b){ I.jump=false; const lash=f===1&&t>T.heartTell-.13||f===2; if(s.st===ST.GROUND||s.st===ST.SLIDE){ I.x=fd>o.gx?1:0; I.y=0; if(s.atk===4&&lash||lash){I.x=0;I.shield=true;I.sword=false;} else I.sword=fd<2.6&&!(f===1&&t>.3)&&tap; if(fd<1.2)I.x=-1; } else if(s.st===ST.AIR){I.x=fd>1.6?1:0;I.sword=tap&&fd<2.6;} }
+}
+  // nine fighters and nine runners who never draw before the heart, each with its own timing
+  const go=(o,run,j)=>{ const s=G.makeState(L),I=G.input(); let at=0; while(s.n<7200&&!s.done){ fighter(s,I,L,o); if(run&&s.x<hx-12){ let fd=99; for(let i=0;i<L.foes.length;i++)if(s.fhp[i]>0&&Math.abs(s.fy[i]-s.y)<5){ const d=s.fx[i]-s.x; if(d>-1.5&&d<fd){ fd=d; if(L.foes[i][0]===2&&d>0&&d<j&&s.st===ST.GROUND)I.jump=true; } } I.sword=false; if(fd<9&&I.y<=0)I.shield=false; } G.step(s,I,T,L); if(!at&&s.x>hx-3)at=s.n/60; } return [at,s.n/60]; };
+  const A=[],B=[]; for(const hd of [1.8,2,2.2,2.4,2.6,2.8,3,3.2,3.5])A.push(go({v:1,h:1,b:1,hd,gx:2})); for(const j of [1.8,2.2,2.6,3,3.4,3.8,4.2,4.6,5])B.push(go({v:0,h:0,b:1,hd:2.2,gx:2},1,j));
+  const st=(X,k)=>{ const v=X.map(q=>q[k]).sort((p,q)=>p-q); return [v[0],v[4]]; }, [fa,fm]=st(A,0),[ra,rm]=st(B,0),[fw,fwm]=st(A,1),[rw,rwm]=st(B,1);
+  say(fa<ra-.3&&fm<rm&&fw<rw,`the whole level, nine timings each: fighters reach the heart at best ${fa.toFixed(1)} s, middle ${fm.toFixed(1)}; runners ${ra.toFixed(1)}, ${rm.toFixed(1)}. Best win ${fw.toFixed(1)} against ${rw.toFixed(1)}`);
+  console.log(`note  middle win: fighters ${fwm.toFixed(1)} s, runners ${rwm.toFixed(1)} s (after the same boss, which both must fight)`); }
+// ---- the real finale
+{ const L=G.LEVEL, h=L.foes.findIndex(f=>f[0]===3), hx=L.foes[h][1]; const go=(f,sec)=>{ const s=G.makeState(L),I=G.input(); s.x=hx-15; s.y=G.floorAt(L,s.x); s.cp=L.checks.length-1; for(let n=0;n<60*sec;n++){ I.y=0; I.shield=I.swap=false; f(s,I,n); G.step(s,I,T,L); if(s.done)return {ok:true,t:n/60,hits:s.hits}; } return {ok:false,hp:s.fhp[h],x:s.x}; };
+  let ok=0,worst=0,m=0; for(let b=14;b<=44;b+=5)for(let c=18;c<=40;c+=11){ const o=go((s,I,n)=>{ I.x=1; I.jump=n%b<b/2; I.sword=n%c<4; },60); if(o.ok){ ok++; worst=Math.max(worst,o.t); } } say(ok===21,`right, jump and sword mashed on 21 different beats all win the finale, the slowest in ${worst.toFixed(1)} s`);
+  for(let b=10;b<=60;b+=5)if(go((s,I,n)=>{ I.x=1; I.jump=n%b<b/2; I.sword=false; },60).ok)m++; say(m===0,'without the sword or shield, eleven beats, none can win it'); }
+// ---- soundness
+{ const L=G.LEVEL; let wall=0,nan=0,n=0,z=77,hung=0; const R=()=>{ z^=z<<13; z^=z>>>17; z^=z<<5; return (z>>>0)/4294967296; }; const all=L.foes.map(f=>f[1]);
+  for(let k=0;k<80;k++){ const s=G.makeState(L),I=G.input(); s.x=all[k%all.length]-6; s.y=G.floorAt(L,s.x)-2; if(G.boxHit(s,L,s.x,s.y-.2,.2,1.1)>=0)s.y=L.boxes[G.boxHit(s,L,s.x,s.y-.2,.2,1.1)][1]-1; s.st=ST.AIR; for(let i=0;i<3000;i++){ if(i%6===0){ I.x=R()<.5?1:R()<.8?-1:0; I.y=R()<.25?1:R()<.1?-1:0; I.jump=R()<.4; I.sword=R()<.4; I.shield=R()<.25; } G.step(s,I,T,L); n++; if(s.st===ST.FOEVINE){ hung++; if(G.blocked(s,L,s.x,s.y))wall++; } if(s.st!==ST.VAULT&&s.st!==ST.DOWNED&&G.boxHit(s,L,s.x,s.y-.2,.18,1)>=0)wall++; for(const f in s)if(typeof s[f]==='number'&&s[f]!==s[f])nan++; } } say(!wall&&!nan,`${n} steps of random buttons round the monsters, ${hung} of them hanging from one: ${wall} in rock, ${nan} broken numbers`); }
+{ const L=G.LEVEL; let z=99,hung=0,bad_=0,grabs=0; const R=()=>{ z^=z<<13; z^=z>>>17; z^=z<<5; return (z>>>0)/4294967296; };
+  for(let i=0;i<L.foes.length;i++)if(L.foes[i][0]===1&&L.foes[i][4]>0)for(let k=0;k<150;k++){ const s=G.makeState(L),I=G.input(),f=L.foes[i],a=R()*2-1,len=4+R()*4,u=.35+R()*.6; s.fk[i]=VK.STUCK; s.fx[i]=f[1]+Math.sin(a)*len; s.fy[i]=f[2]+Math.cos(a)*len; s.flen[i]=len; s.x=f[1]+Math.sin(a)*len*u; s.y=f[2]+Math.cos(a)*len*u+T.hand; if(G.blocked(s,L,s.x,s.y))continue; s.st=ST.AIR; s.vx=R()*30-15; s.vy=R()*20-10; let on=false;
+    for(let n=0;n<240;n++){ if(n%9===0)I.x=R()<.45?1:R()<.8?-1:0; G.step(s,I,T,L); if(s.st===ST.FOEVINE){ if(!on)grabs++; on=true; hung++; if(G.blocked(s,L,s.x,s.y))bad_++; } else on=false; } }
+  say(grabs>100&&!bad_,`${grabs} grabs of the level's own monster vines at random angles and speeds, ${hung} steps hanging: ${bad_} in rock`); }
+{ const run=()=>{ const L=G.LEVEL,s=G.makeState(L),I=G.input(); let h=0; s.x=150; s.y=-3.6; for(let n=0;n<2400;n++){ G.bots.clumsy(s,I); G.step(s,I,T,L); h=Math.imul(h^Math.round(s.x*1e6)^Math.round(s.fx[1]*1e6),16777619); } return h; }; if(!G.bots)require('./bots.js'); say(run()===run(),'the same buttons give the same fight twice'); }
+console.log(bad?bad+' FAILED':'ALL PASS'); process.exit(bad?1:0);

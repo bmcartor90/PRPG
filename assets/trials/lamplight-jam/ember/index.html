@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>Ember: the Kiln Road</title>
+<meta name="claude:search" content="A playable speed platformer in a cut-paper desert at low sun. A runner with a long scarf chains wall leaps, slings and slides to run hotter and faster. Keyboard and touch; it plays itself until you press a key.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b2028;color:#fff6dc;font:600 16px/1.35 "Trebuchet MS","Gill Sans",Verdana,sans-serif;-webkit-user-select:none;user-select:none}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column}#view{position:relative;flex:1;min-height:0}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:0}
+.ink{color:#0b2028}#title{position:absolute;left:clamp(12px,3vw,40px);top:clamp(12px,4vh,36px);pointer-events:none;background:#0b2028;border-radius:14px;padding:18px 24px 18px 20px;max-width:min(25em,calc(100% - 24px))}
+#title b{display:block;font-size:clamp(42px,6vw,82px);line-height:.86;letter-spacing:-.045em;font-weight:900;color:#ffc21f}#title span{display:block;margin-top:12px;color:#fff6dc;font-size:clamp(15px,1.7vw,20px)}
+#title kbd,#end kbd{font:inherit;background:#ffc21f;color:#0b2028;border-radius:5px;padding:1px 8px}
+#clock{position:absolute;left:18px;top:10px;font-size:clamp(22px,3vw,34px);font-weight:900;font-variant-numeric:tabular-nums;color:#0b2028}
+#tip{position:absolute;left:50%;top:15%;transform:translateX(-50%);background:#0b2028;color:#fff6dc;border-radius:8px;padding:7px 15px;font-size:clamp(15px,1.6vw,19px);text-align:center;width:max-content;max-width:88%;pointer-events:none}#tip i{font-style:normal;color:#ffc21f}
+#end{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(94%,1060px);background:#0b2028;border-radius:14px;padding:16px clamp(12px,2.4vw,26px)}#end h2{margin:0 0 2px;font-size:clamp(28px,4.4vw,50px);line-height:1;font-weight:900;color:#ffc21f}#end p{margin:0 0 8px}#map{position:static;width:100%;height:auto;aspect-ratio:5.2}
+[hidden]{display:none!important}
+#pad{display:none;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px max(12px,env(safe-area-inset-bottom));touch-action:none}
+#stick{position:relative;width:156px;height:156px;border-radius:50%;background:#17404a;touch-action:none;flex:none}#stick::before{content:"";position:absolute;inset:0;background:linear-gradient(#205861,#205861) 50% 50%/34% 92% no-repeat,linear-gradient(#205861,#205861) 50% 50%/92% 34% no-repeat;border-radius:50%}#nub{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:#ffc21f}
+.acts{display:flex;gap:10px;align-items:flex-end}.acts button{font:inherit;font-weight:900;font-size:17px;border:0;border-radius:50%;width:86px;height:86px;color:#0b2028;background:#ffc21f;touch-action:none}#bj{margin-bottom:34px}#bd{background:#ff7d3c}.acts button.on{background:#fff6dc}
+#row{position:absolute;right:14px;top:12px;display:flex;gap:8px}#row button{font:inherit;font-size:14px;border:0;border-radius:7px;min-height:36px;padding:4px 12px;background:#0b2028;color:#fff6dc;cursor:pointer}#row button[aria-pressed=true]{color:#ffc21f}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (pointer:coarse),(max-width:620px){#pad{display:flex}}
+@media (max-width:620px){#stick{width:140px;height:140px}.acts button{width:78px;height:78px}}
+@media (max-height:460px){#map{display:none}#pad{position:absolute;left:0;right:0;bottom:0;pointer-events:none;opacity:.8}#pad>*{pointer-events:auto}}
+</style></head><body>
+<div id="wrap"><div id="view"><canvas id="cv" tabindex="0" aria-label="Ember, a running game. Arrow keys move, Space jumps, X or Shift dashes and slings."></canvas>
+<div id="clock" hidden>0.00</div><div id="title"><b>EMBER</b><span>Speed is the fire. Touch something new and she burns hotter. Stand on the ground and she goes out.</span><span><kbd>any key</kbd> or tap to run</span></div>
+<div id="tip" hidden></div>
+<div id="end" hidden><h2 id="et"></h2><p id="es"></p><canvas id="map" width="1560" height="300" aria-label="The line you ran, coloured by speed"></canvas><p style="margin:8px 0 0"><kbd>R</kbd> or tap to run it again</p></div>
+<div id="row" hidden><button id="bg" aria-pressed="true">Ghost</button><button id="br">Restart</button><button id="bw">Watch</button></div></div>
+<div id="pad"><div id="stick"><div id="nub"></div></div><div class="acts"><button id="bd">Dash</button><button id="bj">Jump</button></div></div></div>
+<script src="sim.js"></script><script src="level.js"></script><script src="replay.js"></script><script src="art.js"></script><script src="hero.js"></script>
+<script>
+'use strict';
+{
+const $=i=>document.getElementById(i),L=LEVEL,T=TUNING,cv=$('cv'),g=cv.getContext('2d',{alpha:false}),art=Art(L),me=Hero(),gh=Hero(),lim=clamp;
+let s=makeState(L),gs=makeState(L),I=makeInput(),GI=makeInput(),W=0,H=0,D=1,Z=60,attract=true,ghost=true,t=0,endT=0,best=0,shown=false;
+const gcv=mk(8,8),cam={x:3,y:2,z:1,kx:0,ky:0,shake:0},line=[],parts=[],pops=[],did=[0,0,0,0,0,0,0];try{best=+localStorage.getItem('ember.best')||0}catch(e){}
+const read=(r,I)=>{ if(r.i>=REPLAY.length){ I.x=1;I.y=0;I.jump=I.dash=false;return; } const c=REPLAY[r.i]; I.x=c%3-1; I.y=Math.floor(c/3)%3-1; I.jump=Math.floor(c/9)%2===1; I.dash=c>=18; if(++r.k>=REPLAY[r.i+1]){ r.k=0; r.i+=2; } },ra={i:0,k:0},rg={i:0,k:0};
+// ---- input
+const K={},pad={x:0,y:0,j:false,d:false},MAP={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'u',w:'u',ArrowDown:'s',s:'s',' ':'j',z:'j',k:'j',x:'d',Shift:'d',l:'d',j:'d',e:'d'};
+function start(play){ attract=!play; s=makeState(L); gs=makeState(L); ra.i=ra.k=rg.i=rg.k=0; me.reset(); gh.reset(); line.length=parts.length=pops.length=0; endT=0; shown=false; cam.x=s.x+4; cam.y=s.y-2; $('end').hidden=true; $('title').hidden=play; $('clock').hidden=$('row').hidden=!play; $('tip').hidden=true; }
+const take=()=>{ if(attract){ start(true); return true; } if(shown){ start(true); return true; } return false; };
+addEventListener('keydown',e=>{ if(e.ctrlKey||e.metaKey||e.altKey) return; const k=e.key.length===1?e.key.toLowerCase():e.key; if(e.target.tagName==='BUTTON'&&(k===' '||k==='Enter')||k==='Tab') return; if(MAP[k]) e.preventDefault(); if(e.repeat) return; if(k==='r'){ start(true); return; } if(attract) take(); else if(shown&&(k===' '||k==='Enter')&&endT>.6){ take(); return; } if(MAP[k]) K[MAP[k]]=1; });
+addEventListener('keyup',e=>{ const k=e.key.length===1?e.key.toLowerCase():e.key; if(MAP[k]) K[MAP[k]]=0; }); addEventListener('blur',()=>{ for(const k in K) K[k]=0; });
+$('view').addEventListener('pointerdown',e=>{ if(e.target.tagName!=='BUTTON'&&(attract||endT>.6)) take(); });
+{ const st=$('stick'),nb=$('nub'),mv=e=>{ const r=st.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1,a=Math.hypot(x,y); pad.x=Math.abs(x)>.28&&Math.abs(x)>Math.abs(y)*.42?Math.sign(x):0; pad.y=Math.abs(y)>.38&&Math.abs(y)>Math.abs(x)*.42?Math.sign(y):0; const k=Math.min(1,.62/(a||1))*r.width/2; nb.style.transform=`translate(${x*k}px,${y*k}px)`; },up=()=>{ pad.x=pad.y=0; nb.style.transform=''; };
+  st.addEventListener('pointerdown',e=>{ e.preventDefault(); st.setPointerCapture(e.pointerId); if(attract) take(); mv(e); }); st.addEventListener('pointermove',e=>{ if(st.hasPointerCapture(e.pointerId)) mv(e); }); for(const n of['pointerup','pointercancel']) st.addEventListener(n,up);
+  for(const [b,k] of[[$('bj'),'j'],[$('bd'),'d']]){ b.addEventListener('pointerdown',e=>{ e.preventDefault(); b.setPointerCapture(e.pointerId); if(take()) return; pad[k]=true; b.classList.add('on'); }); for(const n of['pointerup','pointercancel']) b.addEventListener(n,()=>{ pad[k]=false; b.classList.remove('on'); }); } }
+$('bg').onclick=e=>{ ghost=!ghost; e.target.setAttribute('aria-pressed',ghost); e.target.blur(); }; $('br').onclick=e=>{ start(true); e.target.blur(); }; $('bw').onclick=e=>{ start(false); e.target.blur(); };
+// ---- paint that reacts to events
+const puff=(x,y,n,vx,vy,c,r,l)=>{ for(let i=0;i<n&&parts.length<260;i++) parts.push({x:x+(Math.random()-.5)*.4,y:y-Math.random()*.15,vx:vx*(.3+Math.random())+(Math.random()-.5)*2.4,vy:vy*(.3+Math.random())-Math.random()*1.2,c,r:r*(.5+Math.random()*.8),l:0,m:l*(.6+Math.random()*.7),k:0,a:Math.random()*6}); };
+function react(){
+  const e=s.ev,f=s.face,hot=HEATT[s.heat],dust=art.isSand(s.x)&&s.y>floorAt(L,s.x)-.2?PAL.sand:'#ffd9b0';
+  if(e&EV_JUMP) puff(s.x,s.y,7,-s.vx*.15,-1.5,dust,.17,.4); if(e&EV_LAND) puff(s.x,s.y,8,s.vx*.12,-1,dust,.18,.45);
+  if(e&(EV_LEAP|EV_CATCH)&&s.st!==WIRE) puff(s.st===WALL||e&EV_LEAP?s.x-(e&EV_LEAP?f:-f)*.32:s.x,s.y-.6,6,s.vx*.1,-1,dust,.15,.35);
+  if(e&(EV_DASH|EV_FLING|EV_LAUNCH)) cam.shake=Math.max(cam.shake,.10);
+  if(e&EV_BREAK){ for(let c=0;c<L.clay.length;c++) if(s.clay[c]===s.n+1||s.clay[c]===s.n){ const b=L.clay[c]; cam.shake=.32; for(let i=0;i<34;i++) parts.push({x:b[0]+Math.random()*b[2],y:b[1]+Math.random()*b[3],vx:s.vx*(.35+Math.random()*.75),vy:(Math.random()-.65)*11,c:['#e8804a','#ffb27a','#c55a34','#ffc21f'][i%4],r:.12+Math.random()*.22,l:0,m:.9,k:1,a:Math.random()*6,w:(Math.random()-.5)*20}); } }
+  if(e&EV_BOUNCE){ puff(s.x,s.y+.2,10,0,2,'#ffe58a',.14,.4); cam.shake=.14; }
+  if(e&EV_COOL) puff(s.x,s.y-1.3,6,-f*1.5,-2.5,'#7d8f90',.18,.7);
+  if(e&EV_HEAT) for(let i=0;i<10;i++) parts.push({x:s.x,y:s.y-.9,vx:Math.cos(i*.63)*5+s.vx*.4,vy:Math.sin(i*.63)*5+s.vy*.3,c:hot,r:.12,l:0,m:.35,k:0,a:0});
+  if(s.combo>react.c&&s.combo>1) pops.push({x:s.x,y:s.y-2.1,n:s.combo,l:0}); react.c=s.combo;
+  const v=Math.abs(s.vx); if(s.st===SLIDE&&v>4) puff(s.x+f*.3,s.y,1,-s.vx*.12,-1.6,dust,.16,.4); if(s.st===GROUND&&v>8&&s.n%7===0) puff(s.x-f*.2,s.y,1,-s.vx*.1,-.7,dust,.13,.35);
+  if(s.st===WALL&&s.n%4===0) puff(s.x+s.wd*.3,s.y-.2,1,-s.wd,1,dust,.12,.35); if(s.st===WIRE&&v>10) puff(s.hx,s.hy,1,-s.vx*.2,2,'#fff3b8',.06,.25);
+  const h=me.hips(s); line.push(h[0],h[1],Math.hypot(s.vx,s.vy),s.heat);
+}
+react.c=0;
+const touchy=matchMedia('(pointer:coarse)').matches, calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const TIPS=[[8.5,24,'Hold <i>down</i> on a slope to slide it. The slope pays you.',0],[29,56,'Vines catch her. <i>Jump</i> at the top of the swing.',1],[56.5,61,'Speed turns up the wall. Push away and <i>jump</i>, wall to wall.',2],[62,68.5,'<i>Dash</i> breaks clay. ',3],[70,80,'<i>Down</i> to slide under.',0],[95,118,'By a yellow post, hold <i>dash</i> to sling round it. Let go to fly.',4],[153,182,'Land on the lamp bugs. Hold <i>jump</i> for height.',5]];
+function hint(){ let m=''; if(!attract&&!s.done){ const x=s.x; if(x<8) m=touchy?'Race the gold ghost. Stay off the ground.':'<i>Arrows</i> run, <i>Space</i> jumps, <i>X</i> dashes. Race the gold ghost.'; for(const q of TIPS) if(x>q[0]&&x<q[1]&&did[q[3]]<2) m=q[2]; } const e=$('tip'); if(e.dataset.m!==m){ e.dataset.m=m; e.innerHTML=m; e.hidden=!m; } }
+function tick(){                               // one simulation step, 1/60 s
+  if(attract) read(ra,I); else { I.x=(K.r?1:0)-(K.l?1:0)||pad.x; I.y=(K.s?1:0)-(K.u?1:0)||pad.y; I.jump=!!K.j||pad.j; I.dash=!!K.d||pad.d; }
+  const p=s.st; step(s,I,T,L); react(); if(!attract&&ghost){ read(rg,GI); step(gs,GI,T,L); }
+  if(!attract){ if(p===VINE&&s.ev&EV_FLING) did[1]++; if(s.ev&EV_LEAP&&s.vx*s.wd<0) did[2]++; if(s.ev&EV_BREAK) did[3]++; if(p===SLING&&s.ev&EV_FLING) did[4]++; if(s.ev&EV_BOUNCE) did[5]++; if(p===SLIDE&&s.st!==SLIDE&&s.x>72) did[0]++; }
+  if(!s.done) endN=s.n; else if(s.doneN===55){ finish(); } if(s.done) endT+=DT; if(attract&&endT>6.5) start(false); }
+let endN=0;
+function finish(){ const sec=endN*DT, nw=!attract&&(!best||sec<best); if(nw){ best=sec; try{ localStorage.setItem('ember.best',sec) }catch(e){} } shown=!attract; const par=(REPLAY.reduce((a,v,i)=>a+(i%2?v:0),0)*DT);
+  $('et').textContent=attract?'One line':sec<par?'Faster than the ghost':s.bestCombo>=15?'One line':nw&&best?'New best':'Lit'; $('es').textContent=`${sec.toFixed(2)} s. Longest chain ${s.bestCombo}. Top speed ${s.top.toFixed(0)} tiles a second.`+(attract?'':` Best ${best.toFixed(2)} s, ghost ${par.toFixed(2)} s.`); $('end').hidden=false; $('title').hidden=true;
+  const c=$('map'),m=c.getContext('2d'),k=c.width/314,y0=-37; m.setTransform(1,0,0,1,0,0); m.clearRect(0,0,c.width,c.height); m.setTransform(k,0,0,k,2*k,-y0*k); m.fillStyle='#205861'; m.beginPath(); m.moveTo(-2,40); for(const p of L.floor) m.lineTo(p[0],p[1]); m.lineTo(320,40); m.fill(); for(const b of L.boxes) m.fillRect(b[0],b[1],b[2],b[3]); m.fillStyle='#ffc21f'; for(const p of L.pegs){ m.beginPath(); m.arc(p[0],p[1],.8,0,7); m.fill(); } m.lineCap='round'; for(const [w,col] of[[2.4,'#0b2028'],[1.25,0]]) for(let i=8;i<line.length;i+=8){ m.strokeStyle=col||HEATC[lim(Math.floor((line[i+2]-6)/3),0,5)]; m.lineWidth=w; m.beginPath(); m.moveTo(line[i-8],line[i-7]); m.lineTo(line[i],line[i+1]); m.stroke(); } }
+function size(){ const r=$('view').getBoundingClientRect(); D=Math.min(2,devicePixelRatio||1); W=cv.width=Math.max(2,Math.round(r.width*D)); H=cv.height=Math.max(2,Math.round(r.height*D)); Z=Math.max(H/11.4,W/23)*(window.ZOOM||1); if(W/Z<13.5) Z=W/13.5; if(window.ZOOM) Z=W/5; }
+function draw(dt){
+  t+=dt; const v=Math.hypot(s.vx,s.vy), small=W/Z<16, tz=s.done?.86:1-lim((v-9)/13,0,1)*(small?.20:.15); cam.z+=(tz-cam.z)*(1-Math.exp(-dt*2)); const z=Z*cam.z, vw=W/z, vh=H/z;
+  const lx=lim(s.vx*.27,-vw*.27,vw*.27)+s.face*.6, ly=lim(s.vy*.10,-2.2,2.6), fx=s.st===SLING?s.hx+lx*.55:s.x+lx, fy=(s.st===SLING?s.hy:s.y-1.2)+ly-vh*(small?-.02:.06)+(s.done?vh*.24:0);
+  cam.kx+=(fx-s.x-cam.kx)*(1-Math.exp(-dt*3.4)); cam.x=s.x+cam.kx; cam.y+=(fy-cam.y)*(1-Math.exp(-dt*(Math.abs(fy-cam.y)>3?9:5.5))); if(s.st===SLING) cam.x=s.x+cam.kx;
+  if(window.BARE){ cam.x=s.x; cam.y=s.y-1; } const X=lim(cam.x,L.bounds[0]+vw/2-1.5,L.bounds[2]-vw/2+1.4), Y=Math.min(cam.y,floorAt(L,X)+vh*.36); cam.shake*=calm?0:Math.exp(-dt*9); const sx=Math.sin(t*71)*cam.shake, sy=Math.cos(t*83)*cam.shake, x0=X-vw/2, x1=X+vw/2, y0=Y-vh/2, y1=Y+vh/2;
+  g.setTransform(1,0,0,1,0,0); art.sky(g,W,H,X,Y,t); g.setTransform(z,0,0,z,W/2-(X+sx)*z,H/2-(Y+sy)*z); art.props(g,s,t,x0,x1);
+  // the line: where she has been, as heat
+  { const n=line.length/4, m=Math.min(56,n-1), A=[], B=[]; for(let i=m;i>=1;i-=2){ const a=(n-1-i)*4, b=Math.min(line.length-4,a+8), dx=line[b]-line[a], dy=line[b+1]-line[a+1], d=Math.hypot(dx,dy); if(d<.02) continue; const w=(1-i/m)*(.07+.05*s.heat); A.push(line[a]-dy/d*w,line[a+1]+dx/d*w); B.push(line[a]+dy/d*w,line[a+1]-dx/d*w); }
+    if(A.length>6&&s.heat){ g.fillStyle=HEATC[s.heat]; g.globalAlpha=.20+.07*s.heat; g.lineJoin='round'; g.beginPath(); for(let i=0;i<A.length;i+=2) g.lineTo(A[i],A[i+1]); for(let i=B.length-2;i>=0;i-=2) g.lineTo(B[i],B[i+1]); g.fill(); g.globalAlpha=1; } }
+  art.rock(g,x0,y0,x1,y1); art.beacon(g,s,t);
+  const aim=!s.done&&(s.st===AIR||s.st===DASH||s.st===WALL||s.st===WIRE||s.st===VINE)?findPeg(s,I,T,L):-1; art.toys(g,s,t,x0,x1,aim);
+  if(!attract&&ghost&&!gs.done){ const p=gh.advance(gs,T,L,t,dt); if(Math.abs(gs.x-s.x)>.8||Math.abs(gs.y-s.y)>.8){ const q=gcv.getContext('2d'), n=gcv.width=gcv.height=Math.ceil(7*z); q.setTransform(z,0,0,z,n/2-gs.x*z,n/2-(gs.y-.8)*z); gh.draw(q,gs,p,t,true); g.globalAlpha=.6; g.drawImage(gcv,gs.x-3.5,gs.y-.8-3.5,n/z,n/z); g.globalAlpha=1; } if(gs.x>x1-.6&&!s.done){ g.fillStyle=PAL.go; g.strokeStyle=PAL.ink; g.lineWidth=.05; const y=lim(gs.y-1,y0+1,y1-1); g.beginPath(); g.moveTo(x1-.3,y); g.lineTo(x1-.8,y-.3); g.lineTo(x1-.8,y+.3); g.closePath(); g.fill(); g.stroke(); } }
+  const p=me.advance(s,T,L,t,dt);
+  if(s.st===SLING){ const c=Math.sin(s.th), q=Math.cos(s.th), hx=s.hx+c*(s.R-.98), hy=s.hy+q*(s.R-.98); g.lineCap='round'; for(const [w,col] of[[.26,PAL.ink],[.19,HEATC[s.heat]],[.07,HEATT[s.heat]]]){ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.moveTo(s.hx-q*.36,s.hy+c*.36); g.lineTo(hx,hy); g.lineTo(s.hx+q*.36,s.hy-c*.36); g.arc(s.hx,s.hy,.38,-s.th,-s.th-Math.PI,true); g.stroke(); }
+    const d=Math.sign(s.om)||1, ax=d*q, ay=-d*c; g.strokeStyle='rgba(11,32,40,.6)'; g.lineWidth=.07; g.setLineDash([.2,.3]); g.beginPath(); let px=s.x+ax*.9, py=s.y-.9+ay*.9; g.moveTo(px,py); for(let i=1;i<9;i++){ const u=i*.045; g.lineTo(s.x+ax*.9+s.vx*u,s.y-.9+ay*.9+s.vy*u+23*u*u); } g.stroke(); g.setLineDash([]); }
+  const motes=back=>{ for(let i=parts.length-1;i>=0;i--){ const q=parts[i]; if(!!q.k!==back) continue; q.l+=dt; if(q.l>q.m){ parts.splice(i,1); continue; } q.x+=q.vx*dt; q.y+=q.vy*dt; const u=q.l/q.m; if(q.k){ q.vy+=34*dt; q.a+=q.w*dt; { const f=floorAt(L,q.x); if(q.y>f-.08&&q.y<f+1&&q.vy>0){ q.y=f-.08; q.vy*=-.35; q.vx*=.6; q.w*=.4; } } g.save(); g.translate(q.x,q.y); g.rotate(q.a); g.globalAlpha=u>.7?(1-u)/.3:1; g.fillStyle=q.c; g.beginPath(); g.moveTo(-q.r,-q.r*.6); g.lineTo(q.r,-q.r*.8); g.lineTo(q.r*.5,q.r); g.lineTo(-q.r*.7,q.r*.5); g.fill(); g.restore(); } else { q.vx*=1-2.5*dt; g.globalAlpha=(1-u)*.9; g.fillStyle=q.c; const r=q.r*(1+u*.8); g.beginPath(); g.arc(q.x,q.y,r,0,7); g.fill(); } } g.globalAlpha=1; };
+  motes(true); me.draw(g,s,p,t,false);
+  motes(false);
+  for(let i=pops.length-1;i>=0;i--){ const q=pops[i]; q.l+=dt; if(q.l>.75){ pops.splice(i,1); continue; } const u=q.l/.75, k=u<.15?.6+u/.15*.6:1.2-Math.min(.2,(u-.15)); g.save(); g.translate(q.x+s.vx*.02,q.y-u*1.1); g.scale(k*.016*(small?1.25:1),k*.016*(small?1.25:1)); g.rotate(-.08); g.globalAlpha=u>.6?(1-u)/.4:1; g.font='900 46px "Trebuchet MS",sans-serif'; g.textAlign='center'; g.lineJoin='round'; g.lineWidth=11; g.strokeStyle=PAL.ink; g.strokeText(q.n,0,0); g.fillStyle=PAL.go; g.fillText(q.n,0,0); g.restore(); } g.globalAlpha=1;
+  // wind on the glass
+  g.setTransform(1,0,0,1,0,0); if(v>13&&!calm){ const k=lim((v-13)/8,0,1), a=Math.atan2(s.vy,s.vx); g.save(); g.translate(W/2,H/2); g.rotate(a); g.strokeStyle='rgba(255,250,230,'+(.34*k)+')'; g.lineCap='round'; const R=Math.hypot(W,H)*.6; for(let i=0;i<14;i++){ const y=(h1(i*7+3)-.5)*R*1.7; if(window.BARE) continue; if(Math.abs(y)<H*.16) continue; const len=R*(.10+.2*h1(i+5)), sp=2.2+h1(i)*1.6, x=R-((t*sp+h1(i*3))%1)*R*2; g.lineWidth=(1+2.2*h1(i+8))*D; g.beginPath(); g.moveTo(x,y); g.lineTo(x+len,y); g.stroke(); } g.restore(); }
+  if(!attract) $('clock').textContent=(endN*DT).toFixed(2); hint(); }
+let prev=0,acc=0; function frame(ms){ const now=ms/1e3; let dt=Math.min(.1,now-prev||DT); prev=now; if(Math.abs(dt-DT)<.0025) dt=DT; acc+=dt; let n=0; while(acc>=DT-1e-4&&n<6){ tick(); acc-=DT; n++; } if(n>=6) acc=0; draw(dt); requestAnimationFrame(frame); }
+start(false); size(); new ResizeObserver(size).observe($('view')); window.E_={tick,draw,start,me,K,get s(){return s},cam}; if(!window.HOLD) requestAnimationFrame(frame);
+}
+</script></body></html>
