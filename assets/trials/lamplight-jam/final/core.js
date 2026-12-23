@@ -29,7 +29,7 @@ const T={
   guardWalk:3.6, rideDrag:0.6, rideG:46, rideKick:13, rideMin:2.2, rideMax:22,
 
   // MIND (how far the lamp wakes things. How early a monster shows its tell is in foes.js)
-  heatMax:5, heatFixed:3, dunk:3, heatGrace:1.5, heatDrain:0.6, wake0:0, wake1:2.6, wakeHeat:1.25, flashR:8, flashTime:0.4,
+  heatMax:5, heatFixed:3, dunk:1, heatGrace:1.5, heatDrain:0.6, wake0:3.4, wake1:3.4, wakeHeat:1.1, flashR:8, flashTime:0.4,
 
   // ON NO STAT: the body, gravity, forgiveness, hands, the light in the world
   half:0.28, tall:1.5, low:0.85, hand:1.78, com:0.98, maxV:23, fallMax:21,

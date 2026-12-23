@@ -10,7 +10,7 @@ const bankR=(x,top,d=14)=>box(x,top,x+1.4,top+d), bankL=(x,top,d=12)=>box(x-1.4,
 let KN=0; const knot=(x,y=0,h=6.2)=>{ box(x,y-h,x+1.2,y); L.boxes[L.boxes.length-1].push(2+KN++); };
 // 1. First light: a lamp, a slope, leaves that open for a lit runner
 at(0,10); L.start=[X(1.5),Y(0)]; check(1.5,0); box(-4,-30,-1.5,20); F([-4,0],[18,0],[27,4.4],[32,4.4],[32,10],[48,10],[48,2]); pt('lamps',9,0,0);
-bankL(32,4.4); water(32,48,6.6); bankR(48,2); leaf(36,3.5,-1,1.3); leaf(41.2,2.7,-1,1.7);
+bankL(32,4.4); water(32,48,6.6); bankR(48,2); leaf(36.8,3.5,-1,2.2); leaf(42.6,2.7,-1,2.4);
 // 2. The rope, alone
 at(48,12); check(2,0); F([10,0],[10,7],[20.6,7],[20.6,-8.4]); bankL(10,0); water(10,20.6,3.4); seg('ropes',10,.4,20.6,.4,.35); bankR(20.6,-8.4,17);
 // 3. The lamp and the path that unrolls

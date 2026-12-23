@@ -1,0 +1,7 @@
+// node replay_run.js < copied text: plays a run copied from the page and says where the time went
+require('./sim.js'); const G=globalThis.G,L=G.LEVEL,T=G.TUNING; const t=require('fs').readFileSync(0,'utf8').trim().split(/\s+/), r=t[2].split('.').map(v=>parseInt(v,36));
+const s=G.makeState(L),I=G.input(),N=Object.fromEntries(Object.entries(G.ST).map(([k,v])=>[v,k])); let cp=0,at=0,o=[],wet=0,hurt=0,ph=0,modes={},cuts=0,bursts=0,pc=0;
+const say=()=>{ o.push(`${(at/60).toFixed(1).padStart(6)} s  to x ${L.checks[cp][0]}: +${((s.n-at)/60).toFixed(1)} s, river ${wet}, hit ${hurt}, cuts ${cuts}, bursts ${bursts}`); at=s.n; wet=hurt=cuts=bursts=0; };
+for(let i=0;i<r.length&&!s.done;i+=2){ const c=r[i]; I.x=(c&3)-1; I.y=(c>>2&3)-1; I.jump=!!(c&16); I.sword=!!(c&32); I.shield=!!(c&64); I.swap=!!(c&128);
+ for(let k=0;k<r[i+1];k++){ G.step(s,I,T,L); modes[N[s.st]]=(modes[N[s.st]]||0)+1; if(s.ev&G.EV.SPLASH)wet++; if(s.ev&G.EV.HURT)hurt++; if(s.ev&G.EV.BURST)bursts++; if(s.ev&G.EV.CUT)cuts++; if(cp+1<L.checks.length&&s.x>L.checks[cp+1][0]&&s.y<L.checks[cp+1][1]+1){ cp++; say(); } } }
+cp=Math.min(cp,L.checks.length-1); say(); console.log(o.join('\n')); console.log(s.done?`finished in ${((s.n-s.doneN)/60).toFixed(1)} s (page said ${t[1]})`:`stopped at x ${s.x.toFixed(1)}, y ${s.y.toFixed(1)}`); console.log('seconds in each mode',Object.entries(modes).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+(v/60).toFixed(1)).join(', '));

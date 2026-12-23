@@ -178,8 +178,8 @@ namespace Lamplight
             },
             leaves = new[]
             {
-                new double[] { 36, 13.5, 1.3, -1 },
-                new double[] { 41.2, 12.7, 1.7, -1 },
+                new double[] { 36.8, 13.5, 2.2, -1 },
+                new double[] { 42.6, 12.7, 2.4, -1 },
                 new double[] { 86, 3.1, 1.6, 1 },
                 new double[] { 91.2, 2.8, 1.6, 1 },
                 new double[] { 96.4, 2.8, 1.6, 1 },
