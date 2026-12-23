@@ -84,5 +84,60 @@ def rope(n=6):
     for i in range(n):
         w=sn(tau*i/n); o.append(P(hip=(-16,-172+6*cs(2*tau*i/n)),lean=2,look=14,fn=(8,-62-22*w,-20),ff=(16,-62+22*w,-20),hn=(20,-262-30*w),hf=(20,-262+30*w),cn=.32,cf=.32,bn=1,bf=1,pb=-26,pf=-4,rip=3*w))
     return o
+def spin(p,c,deg):               # turn a whole pose about a point; + swings the feet forward
+    a=-math.radians(deg); f=lambda q:tuple(add(c,rot((q[0]-c[0],q[1]-c[1]),a)))
+    q=dict(p); q['hip'],q['hn'],q['hf']=f(p['hip']),f(p['hn']),f(p['hf'])
+    for k in('fn','ff'): q[k]=f(p[k][:2])+(p[k][2]+deg,)
+    q['lean']=p['lean']-deg; return q
+SW_=list(range(-70,71,10)); HANDY=-338
+def swing(kind):                  # hanging by one hand or two, at every angle from -70 to 70. The grip is at (0,-338)
+    o=[]
+    for th in SW_:
+        k=th/70; tuck=max(0,k); tr=max(0,-k)
+        legs=dict(fn=(-12-20*tr+18*tuck,-24-20*tr-26*tuck,-46-14*tr+30*tuck),ff=(10-34*tr+42*tuck,-38-10*tr-46*tuck,-40-20*tr+34*tuck))
+        c=dict(pb=-15+th*.62,pf=4+th*.62,pl=-6+th*.62,curl=-6*k*3,rip=4*k,wind=-10*k,look=8,hl=.62)
+        if kind=='near': p=P(hip=(10,-186),lean=5,hn=(0,HANDY),hf=(36-26*tuck,-158-14*tuck),cn=.22,bn=-1,hd=(8,3),**legs,**c)
+        elif kind=='far': p=P(hip=(-6,-186),lean=-3,hf=(0,HANDY),hn=(-34+20*tuck,-156-10*tuck),cf=.22,bf=-1,hd=(-2,2),**legs,**c)
+        else: p=P(hip=(-14,-188),lean=0,hn=(-30,HANDY),hf=(14,HANDY),cn=.2,cf=.2,bn=-1,bf=-1,hd=(7,2),**legs,**c)
+        o.append(spin(p,(0,HANDY),th))
+    return o
+def wallslide(n=4):               # the wall is at x = 44; hands and boots drag on it, the robe streams up
+    o=[]
+    for i in range(n):
+        w=sn(tau*i/n); v=cs(tau*i/n)
+        o.append(P(hip=(-10,-160+w),lean=-7,look=-16,hl=.3,fn=(27,-104+2*w,68),ff=(27,-26-2*w,74),hn=(41,-226+w),hf=(41,-296-w),knh='open',kfh='open',cn=.5,cf=.45,pb=-122+5*w,pf=-106+6*v,pl=-112,curl=-12+6*v,curlf=-10,rip=6*w,sk=.92,wind=-16+3*v,hd=(-3,0)))
+    return o
+def wallleap():                   # already turned away: the wall is behind, at x = -44
+    a=P(hip=(-8,-138),lean=30,hl=.6,look=6,fn=(-30,-112,-86),ff=(-30,-64,-86),hn=(-40,-214),knh='open',hf=(44,-176),bn=1,pb=-70,pf=-30,sk=.8)
+    b=P(hip=(20,-190),lean=44,hl=.6,look=6,fn=(-62,-84,-84),ff=(6,-116,-50),hn=(-34,-196),hf=(96,-232),pb=-72,pf=-48,flow=20,cf=.5,wind=-18)
+    c=P(hip=(22,-206),lean=54,hl=.6,look=8,fn=(-104,-124,-88),ff=(44,-136,-30),hn=(-12,-178),hf=(146,-306),kfh='open',pb=-80,pf=-62,curl=-6,cf=.45,wind=-22,rip=5)
+    d=P(hip=(20,-206),lean=46,hl=.6,look=8,fn=(-88,-140,-84),ff=(56,-150,-22),hn=(-22,-176),hf=(136,-296),kfh='open',pb=-84,pf=-54,curl=-14,cf=.45,wind=-18,rip=-5)
+    return [a,b,c,d]
+def flip(n=8):
+    b=P(hip=(0,-186),lean=46,hl=.95,look=0,fn=(30,-128,-30),ff=(44,-138,-24),hn=(52,-158),hf=(60,-168),pb=-62,pf=-20,pl=-50,sk=.72,curl=-26,cn=.6,cf=.6,wind=-10); o=[]
+    for i in range(n):
+        g=-360*i/n; p=spin(b,(16,-206),g); 
+        for k in('pb','pf','pl'): p[k]=b[k]+g
+        o.append(p)
+    return o
+def rise():
+    a=P(hip=(6,-178),lean=14,look=10,fn=(-34,-24,-66),ff=(40,-104,-24),hn=(-34,-186),hf=(58,-318),cf=.4,flow=20,pb=-30,pf=-14,wind=-6,curl=4)
+    return [a,mix(a,P(hip=(6,-184),lean=11,look=8,fn=(-36,-40,-66),ff=(42,-112,-20),hn=(-42,-196),hf=(62,-306),cf=.4,pb=-36,pf=-8,wind=-4,curl=8),1)]
+def fall(n=4): 
+    return [P(hip=(0,-180),lean=6,look=-10,fn=(-34,-52+3*sn(tau*i/n),-40),ff=(26,-30-3*sn(tau*i/n),-14),hn=(-74,-272+4*sn(tau*i/n)),hf=(72,-262-4*sn(tau*i/n)),bn=1,bf=1,knh='open',kfh='open',pb=-104+6*sn(tau*i/n),pf=58+6*cs(tau*i/n),pl=-20,curl=-18+8*cs(tau*i/n),curlf=30+8*sn(tau*i/n),rip=7*sn(tau*i/n),wind=-12+4*sn(tau*i/n)) for i in range(n)]
+def land(): 
+    a=P(hip=(-8,-92),lean=40,hl=.6,fn=(-34,-14,0),ff=(38,-14,0),hn=(-64,-96),hf=(60,-70),pb=-70,pf=44,pl=-20,curl=20,curlf=18,sk=.8,rip=6)
+    return [a,mix(a,S,.4),mix(a,S,.78)]
+def sprint(n=10):
+    o=[]
+    for i in range(n):
+        p=i/n; w=cs(tau*p+.3)
+        def f(q):
+            q%=1
+            if q<.27: t=q/.27; return (68-148*t,-14-max(0,t-.6)*60,(10*(1-t/.25) if t<.25 else -64*max(0,(t-.45)/.55)))
+            t=(q-.27)/.73; e=t*t*(3-2*t); return (-80+148*e,-38+24*t-84*sn(math.pi*min(1,t*1.12))**.8*(1-.3*t),-84+98*t)
+        o.append(P(hip=(0,-148+9*cs(2*tau*p-.4)),lean=36,hl=.72,fn=f(p),ff=f(p+.5),hn=(14-60*w,-160-10*w*w-26*max(0,-w)),hf=(38+58*w,-168-8*w*w-26*max(0,w)),cn=.45,cf=.45,flow=40,pb=-74+5*sn(2*tau*p),pf=-48+7*sn(2*tau*p+1),pl=-64,curl=-8-9*sn(2*tau*p+1),curlf=-10,rip=6*sn(2*tau*p),wind=-22+4*sn(2*tau*p)))
+    return o
 H,PU=ledge()
 MOVES=dict(idle=idle(),walk=walk(),run=run(),jump=jump(),crouch=keys([S,crouch],3)[1:],crawl=crawl(),slide=[slide],lunge=[lunge],hang=H,pullup=keys(PU,11),rope=rope(),sword_near=swordN(),sword_far=swordF(),shield_near=shieldN(),shield_far=shieldF())
+MOVES.update(sprint=sprint(),rise=rise(),fall=fall(),land=land(),wallslide=wallslide(),wallleap=wallleap(),flip=flip(),grab_near=swing('near'),grab_far=swing('far'),grab_two=swing('two'))

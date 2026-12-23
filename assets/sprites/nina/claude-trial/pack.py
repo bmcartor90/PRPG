@@ -14,10 +14,12 @@ def shield(rx=30):
     F.put(F.mask(e(38)),STEEL,6); F.put(F.mask(e(31)),WOOD,14,4*np.abs(np.sin(X/8.5)),.9,.05); F.put(F.mask(e(12)),GOLD,10); 
     for k in range(8): F.put(F.tmask([(rx/36*34.5*math.cos(k*math.pi/4),34.5*math.sin(k*math.pi/4))],[2.2]),GOLD,2,line=0)
     return F
+def ring():
+    F=Fig(); t=np.linspace(0,2*math.pi,40,endpoint=False); q=[(19*math.cos(k),19*math.sin(k)) for k in t]; M=F.tmask(q,[5.5]*40); F.put(M,GOLD,5); F.put(F.mask([(-6,-40),(6,-40),(7,-22),(0,-16),(-7,-22)]),STEEL,4); return F
 def img(F): return Image.fromarray(np.dstack([np.clip(F.rgb,0,255),F.a*255.]).astype(np.uint8),'RGBA')
 if __name__=='__main__':
     R=list(ProcessPoolExecutor(2).map(one,[(k,i,p) for k in MOVES for i,p in enumerate(MOVES[k])],chunksize=4))
-    x=y=rh=0; AW=2040; pos=[]; A={}
+    x=y=rh=0; AW=3000; pos=[]; A={}
     for k,i,im,o in R:
         b=im.getbbox(); w,h=b[2]-b[0]+2,b[3]-b[1]+2
         if x+w>AW: x=0; y+=rh; rh=0
@@ -25,5 +27,5 @@ if __name__=='__main__':
         A.setdefault(k,[]).append(dict(x=x,y=y,w=w-2,h=h-2,anchorX=OX-b[0],anchorY=OY-b[1],backFist=r1(o['back']),frontFist=r1(o['front']))); x+=w; rh=max(rh,h)
     S=Image.new('RGBA',(AW,y+rh)); [S.paste(i,(a,c)) for i,a,c in pos]; S.save('nina_atlas.png')
     st=A['idle'][0]['anchorY']; json.dump(dict(image='nina_atlas.png',standingHeightPx=st,heightInTiles=1.7,animations=A),open('nina_atlas.json','w'))
-    I=Image.new('RGBA',(200,160)); a=img(sword()); I.paste(a.crop((OX-24,OY-226,OX+24,OY-86)),(0,0)); a=img(shield()); I.paste(a.crop((OX-45,OY-45,OX+45,OY+45)),(60,0)); I.save('nina_items.png')
+    I=Image.new('RGBA',(260,160)); a=img(sword()); I.paste(a.crop((OX-24,OY-226,OX+24,OY-86)),(0,0)); a=img(shield()); I.paste(a.crop((OX-45,OY-45,OX+45,OY+45)),(60,0)); a=img(ring()); I.paste(a.crop((OX-30,OY-44,OX+30,OY+30)),(160,0)); I.save('nina_items.png')
     T=st/1.7; print(S.size,len(R),'stand',st); [print(k,len(v),'tall %.2f tiles'%(max(f['h'] for f in v)/T)) for k,v in A.items()]

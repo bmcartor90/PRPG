@@ -3,7 +3,7 @@ Units are sheet pixels (standing height about 322). She faces right; the near ar
 import numpy as np, math
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter as gf, binary_dilation
-W,H,OX,OY=560,740,250,690
+W,H,OX,OY=720,740,350,690
 _r=np.random.default_rng(3); NZ=_r.random((97,89))
 def hx(s): return np.array([[int(c[i:i+2],16) for i in(0,2,4)] for c in s.split()],float)
 ROBE=hx('45424f 65616f 8a8693 aca8b2 c6c3ca dad8dc ebe9ec faf9fb'); LIN=hx('201e29 302d3a 433f4e 5a5666')
