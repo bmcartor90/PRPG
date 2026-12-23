@@ -95,7 +95,7 @@ def swing(kind):                  # hanging by one hand or two, at every angle f
     for th in SW_:
         k=th/70; tuck=max(0,k); tr=max(0,-k)
         legs=dict(fn=(-12-20*tr+18*tuck,-24-20*tr-26*tuck,-46-14*tr+30*tuck),ff=(10-34*tr+42*tuck,-38-10*tr-46*tuck,-40-20*tr+34*tuck))
-        c=dict(pb=-15+th*.62,pf=4+th*.62,pl=-6+th*.62,curl=-6*k*3,rip=4*k,wind=-10*k,look=8,hl=.62)
+        c=dict(cl=1,pb=-6+th*.12,pf=6+th*.1,curl=5*tuck,curlf=-14*tuck,rip=4*k,wind=-10*k,look=8,hl=.62)
         if kind=='near': p=P(hip=(10,-186),lean=5,hn=(0,HANDY),hf=(36-26*tuck,-158-14*tuck),cn=.22,bn=-1,hd=(8,3),**legs,**c)
         elif kind=='far': p=P(hip=(-6,-186),lean=-3,hf=(0,HANDY),hn=(-34+20*tuck,-156-10*tuck),cf=.22,bf=-1,hd=(-2,2),**legs,**c)
         else: p=P(hip=(-14,-188),lean=0,hn=(-30,HANDY),hf=(14,HANDY),cn=.2,cf=.2,bn=-1,bf=-1,hd=(7,2),**legs,**c)
@@ -141,3 +141,25 @@ def sprint(n=10):
 H,PU=ledge()
 MOVES=dict(idle=idle(),walk=walk(),run=run(),jump=jump(),crouch=keys([S,crouch],3)[1:],crawl=crawl(),slide=[slide],lunge=[lunge],hang=H,pullup=keys(PU,11),rope=rope(),sword_near=swordN(),sword_far=swordF(),shield_near=shieldN(),shield_far=shieldF())
 MOVES.update(sprint=sprint(),rise=rise(),fall=fall(),land=land(),wallslide=wallslide(),wallleap=wallleap(),flip=flip(),grab_near=swing('near'),grab_far=swing('far'),grab_two=swing('two'))
+BAR=108                           # pixels between bars; one full cycle carries her two bars
+def crossing(n=24):               # hand over hand under bars or a rope. The ground point is under her body; hands stay put while it moves
+    o=[]
+    for i in range(n):
+        b=2*BAR*i/n
+        def hand_(c):             # c: the bar this hand holds when b is within half a bar of it
+            d=(b-c+BAR)%(2*BAR)-BAR            # -BAR..BAR about the hold
+            if abs(d)<=BAR/2: return -d,0,0
+            t=((d-BAR/2)%(2*BAR))/BAR; e=t*t*(3-2*t); return (-BAR/2-BAR*t)+2*BAR*e,sn(math.pi*t)**.85,t
+        xn,un,tn=hand_(0); xf,uf,tf=hand_(BAR); t=(b/BAR+.5)%1; h=80-10*cs(tau*t); th=17*sn(tau*(t-.25)); k=sn(math.pi*(b/BAR)); c=cs(math.pi*(b/BAR))
+        hip=(-1,HANDY+h+62)
+        p=P(hip=hip,lean=5,hd=(4,2),look=9,hl=.5,fn=(-22-24*c,hip[1]+140-22*max(0,-c)-8*k,-44+14*c),ff=(-12+24*c,hip[1]+138-22*max(0,c)+8*k,-42-14*c),cl=1,pb=-16+th*.3,pf=4+th*.3,curl=4-4*sn(tau*t),curlf=-8,rip=4*sn(tau*t),wind=-7+3*sn(tau*t),bn=-1 if un<.55 else 1,bf=-1 if uf<.55 else 1,cn=.24+.2*un,cf=.24+.2*uf)
+        p=spin(p,(1,hip[1]-62),th); p['hn']=(xn+(-3),HANDY+74*un); p['hf']=(xf+3,HANDY+74*uf); o.append(p)
+    return o
+def vineswing():                  # both fists stacked on a hanging vine, knees and boots wrapped on it
+    o=[]
+    for th in SW_:
+        k=th/70; tu=max(0,k); tr=max(0,-k)
+        p=P(hip=(-36,-188),lean=6,hn=(-3,HANDY),hf=(3,HANDY+36),cn=.22,cf=.3,bn=-1,bf=-1,hd=(-5,3),look=8,hl=.55,fn=(6-26*tr+26*tu,-66-20*tr-10*tu,-26-20*tr+26*tu),ff=(20-26*tr+30*tu,-74-14*tr-22*tu,-20-24*tr+30*tu),cl=1,pb=-8+th*.12,pf=4+th*.1,curl=5*tu,curlf=-14*tu,rip=4*k,wind=-10*k)
+        o.append(spin(p,(0,HANDY),th))
+    return o
+MOVES.update(crossing=crossing(),vineswing=vineswing())

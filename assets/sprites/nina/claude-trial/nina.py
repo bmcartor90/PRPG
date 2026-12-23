@@ -153,11 +153,18 @@ def draw(p):
     ga=lambda f,h:math.degrees(math.atan2(f[0]-h[0],f[1]-h[1]))
     lo=min(ga(fN,hN),ga(fF,hF)); hi=max(ga(fN,hN),ga(fF,hF))
     pb=g('pb',max(-88,min(0,lo)*.62-15-flow)); pf=g('pf',max(-70,max(0,hi)*.42+5-flow*.8)); sl=g('sk',1)
+    tail_under=False
+    if g('cl'):                   # cloth can't pass through legs: the tail stays behind the rearmost leg, the front flap in front of the foremost thigh
+        kn_,kf_=ik(hN,fN[:2],TH,SH,kN)[0],ik(hF,fF[:2],TH,SH,kF)[0]
+        back=min(ga(kn_,hN),ga(kf_,hF),ga(fN,hN),ga(fF,hF)); pb=min(pb,back-5); pf=max(pf,ga(kn_,hN)+2,ga(kf_,hF)+2); p=dict(p,pl=pb+6)
+        tail_under=min(ga(kn_,hN),ga(fN,hN))-pb>14
     bk,fr=up(-15,-8),up(17,-8); order=g('front')
     if not g('farfront'): out['front']=arm(F,sF,p['hf'],1,bF,g('kfh','fist'),g('cf',.62))
     panel(F,bk,fr,g('pl',(pb+pf)/2),92*sl,58,0,1,True)
+    if tail_under: panel(F,bk,up(6,-8),pb,116*sl,60,g('curl',4),3,ripple=-g('rip',0))
     leg(F,hF,fF[:2],fF[2],1,kF); panel(F,up(2,-8),fr,pf,112*sl,42,g('curlf',-4),2,ripple=g('rip',0))
-    leg(F,hN,fN[:2],fN[2],0,kN); panel(F,bk,up(6,-8),pb,116*sl,60,g('curl',-8 if flow else 4),3,ripple=-g('rip',0))
+    leg(F,hN,fN[:2],fN[2],0,kN)
+    if not tail_under: panel(F,bk,up(6,-8),pb,116*sl,60,g('curl',-8 if flow else 4),3,ripple=-g('rip',0))
     # torso
     ch=[up(*q) for q in spl([(-14,-3),(-17,-24),(-19,-48),(-15,-68),(0,-76),(12,-72),(20,-56),(21,-38),(17,-20),(16,-3)])]; M=F.mask(ch); F.put(M,ROBE,17,cloth(up(-6,-70),up(6,-6),1),1.1)
     v=[up(*q) for q in((4,-78),(17,-74),(20,-56),(15,-40))]; F.put(F.mask(v)&M,DARK,6,line=0,shadow=0,bias=-.1)
