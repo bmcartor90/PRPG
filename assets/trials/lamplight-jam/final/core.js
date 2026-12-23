@@ -24,7 +24,7 @@ const T={
   burstV:18, burstMax:23, burstTime:0.13, burstKeep:0.95, burstAdd:1.5, knotAdd:5, burstUp:0.62, burstWait:0.42,
 
   // BODY (his design: climbing and pull-ups, two hands or one; here also the push behind the shield)
-  hopVx:4.2, hopVy:15.2, hopLock:0.06, hopLess:0.14, hopMin:0.42, hopWait:0, catchV:0.4,
+  climbV:12.5, hopLess:0.10, hopMin:0.55, hopWait:-3, wallNear:0.5, leapLate:0.12, catchV:0.4,
   wallCling:0.15, clingTime:1.0, wallSlide:3.6, wallGrip:8, vaultTime:0.17, vaultMin:9, ledgeReach:1.88,
   guardWalk:3.6, rideDrag:0.6, rideG:46, rideKick:13, rideMin:2.2, rideMax:22,
 
@@ -34,7 +34,7 @@ const T={
   // ON NO STAT: the body, gravity, forgiveness, hands, the light in the world
   half:0.28, tall:1.5, low:0.85, hand:1.78, com:0.98, maxV:23, fallMax:21,
   gravUp:47, gravDown:59, cut:2.6, hangV:3, hangG:0.55, slopeAccel:10, slopeCap:4, crestLaunch:5, turnMin:4.5, turnFlip:1.2,
-  coyote:0.10, buffer:0.13, burstBuf:0.12, tapTime:0.15, skipTime:0.12, skipGain:0.6, cornerPop:0.5, wallCoyote:0.14, wallStick:0.16,
+  coyote:0.10, buffer:0.13, burstBuf:0.12, tapTime:0.15, skipTime:0.12, skipGain:0.6, cornerPop:0.5, wallCoyote:0.20, wallStick:0.16,
   wallTurn:0.82, wallRunMax:14, wallGravUp:33, wallFast:10, leapLock:0.13, leapKeep:0.94,
   slideMin:4, slideDrag:3.4, slideG:29, slideKick:1.08, crawl:3.4, drawTime:0.16, stowTime:0.20, shieldRest:1.1,
   lampR:2.1, lampTime:0.35, waveV:15, waveStart:2, waveMax:46, waveAgain:3.4, waveBand:1.6, leafOpen:9, leafClose:2.4, leafHold:0.9, leafWaveHold:2.4, leafStand:0.4
@@ -114,9 +114,11 @@ function grip(s,n){ if(n===2){ stow(s,2); stow(s,1); s.hands[0]=s.hands[1]=3; s.
 // let go and fly: used by every toy
 function fling(s,vx,vy,T){ s.vx=clamp(vx,-T.maxV,T.maxV); s.vy=clamp(vy,-32,T.fallMax); if(Math.abs(s.vx)>1)s.face=sgn(s.vx); s.cut=false; s.jbuf=0; s.ev|=EV.FLING; toAir(s); }
 
-function leap(s,T,away,hop){                   // hop: pushing into the wall. It climbs, and the same wall gives less each time.
-  const k=hop?Math.max(T.hopMin,1-T.hopLess*s.wallN):1, v=hop?T.hopVx*k:Math.max(T.leapVx,s.store*T.leapKeep); s.wallN++;
-  s.vx=away*v; s.vy=-(hop?T.hopVy*k:T.leapVy); s.lock=hop?T.hopLock:T.leapLock; s.face=hop?-away:away; s.jbuf=0; s.cut=false; s.wallC=0; s.coy=0; toAir(s); emit(s,EV.LEAP,s.x-away*T.half,s.y-0.6,1);
+function leap(s,T,away){                        // off the wall and away
+  s.wallN++; s.vx=away*Math.max(T.leapVx,s.store*T.leapKeep); s.vy=-T.leapVy; s.lock=T.leapLock; s.face=away; s.jbuf=0; s.cut=false; s.wallC=0; s.coy=0; toAir(s); emit(s,EV.LEAP,s.x-away*T.half,s.y-0.6,1);
+}
+function climb(s,T,q){                          // Jump while pushing into the wall: up it, and she never lets go. Each one gives a little less.
+  const k=Math.max(T.hopMin,1-T.hopLess*s.wallN); s.wallN++; s.wd=q; s.face=q; s.vx=0; s.vy=-T.climbV*k; s.lock=T.leapLate; s.jbuf=0; s.cut=false; s.wallC=0; s.coy=0; go(s,ST.WALL); emit(s,EV.LEAP,s.x+q*T.half,s.y-0.6,1);
 }
 function startBurst(s,I,T){
   if(!T.ruleBurst){ s.bbuf=0; return; }
@@ -172,7 +174,7 @@ function reachWall(s,I,T,L,q){                 // in the air against a wall: pop
     const fresh=s.wallId!==id; s.store=sp>7&&T.ruleWallTurn?sp:T.run*0.9;
     if(sp>7&&fresh&&T.ruleWallTurn) s.vy=-Math.min(T.wallRunMax,sp*T.wallTurn+Math.max(0,-s.vy)*0.35);       // speed turns the corner
     if(!fresh&&I.x===q&&s.vy>T.catchV)s.vy=T.catchV;                                          // her hands catch: a tapped climb always gains
-    touch(s,T,id); s.wallId=id; s.vx=0; go(s,ST.WALL); emit(s,EV.CATCH,edge,s.y-1,sp/20); return;
+    touch(s,T,id); s.wallId=id; s.vx=0; s.lock=0; go(s,ST.WALL); emit(s,EV.CATCH,edge,s.y-1,sp/20); return;
   }
   s.vx=0; if(fast)toAir(s);
 }
@@ -220,8 +222,9 @@ function air(s,I,T,L){
   s.vy=Math.min(s.atk===3?Math.max(T.fallMax,s.vy):T.fallMax,s.vy+g*DT);
   if(s.jbuf>0){
     if(s.coy>0){ s.vy=-T.jumpV; s.jbuf=0; s.coy=0; s.cut=true; emit(s,EV.JUMP,s.x,s.y,1); }
-    else if(s.wallC>0){ leap(s,T,-s.wd,dir===s.wd); return; }
-    else if(s.wallN===0||s.vy>T.hopWait||dir!==s.wd) for(let q=1;q>=-1;q-=2){ const k=boxHit(s,L,s.x+q*0.34,s.y-0.4,T.half,0.8); if(k>=0&&L.boxes[k][4]!==1){ s.store=sp; s.wd=q; touch(s,T,ID.WALL+k); s.wallId=ID.WALL+k; leap(s,T,-q,dir===q); return; } }
+    else if(s.wallC>0&&dir!==s.wd){ leap(s,T,-s.wd); return; }
+    else for(let q=1;q>=-1;q-=2){ const k=boxHit(s,L,s.x+q*T.wallNear,s.y-0.4,T.half,0.8); if(k<0||L.boxes[k][4]===1||(dir===q&&s.wallId===ID.WALL+k&&s.vy<=T.hopWait))continue;
+      const b=L.boxes[k]; s.store=sp; touch(s,T,ID.WALL+k); s.wallId=ID.WALL+k; if(dir===q){ s.wallB=k; s.x=q>0?b[0]-T.half-1e-4:b[2]+T.half+1e-4; climb(s,T,q); } else { s.wd=q; leap(s,T,-q); } return; }
   }
   if(s.atk!==3&&G.toysCatch(s,I,T,L))return;
   const q=moveX(s,T,L,T.tall); if(q){ reachWall(s,I,T,L,q); if(s.st!==ST.AIR)return; }
@@ -237,8 +240,10 @@ function burst(s,I,T,L){
   G.foesBash(s,T,L); if(s.st===ST.BURST&&s.burstT<=0)endBurst(s,T);                        // again after the move, so a burst that ends in a monster's face still counts
 }
 function wall(s,I,T,L){
-  const q=s.wd, up=s.vy<0, slow=I.x===q&&s.stT<T.clingTime?T.wallCling:T.wallSlide; if(up)s.vy+=T.wallGravUp*DT; else s.vy=toward(s.vy,I.y>0?T.wallFast:slow,T.wallGrip*DT*(s.vy>T.wallSlide?6:3));
-  if(s.jbuf>0&&(I.x!==q||s.wallN===0||s.vy>T.hopWait)){ leap(s,T,-q,I.x===q); return; }          // a hop up the same wall waits until the last one is spent
+  const q=s.wd, slow=I.x===q&&s.stT<T.clingTime?T.wallCling:T.wallSlide; const up=s.vy<0; if(up)s.vy+=T.wallGravUp*DT; else s.vy=toward(s.vy,I.y>0?T.wallFast:slow,T.wallGrip*DT*(s.vy>T.wallSlide?6:3));
+  if(I.x===-q&&s.lock>0){ leap(s,T,-q); return; }                                                    // Jump, then away: the other order works too
+  if(s.jbuf>0&&I.x!==q){ leap(s,T,-q); return; }
+  if(s.jbuf>0&&(s.wallN===0||s.vy>T.hopWait))climb(s,T,q);
   if(I.x===-q||(!I.x&&s.stT>T.wallStick&&!up)){ s.wallC=T.wallCoyote; s.vx=-q*(I.x?3:0.5); toAir(s); return; }
   const y0=s.y; if(moveY(s,T,L,T.tall)){ land(s,T,s.y); return; }
   const k=boxHit(s,L,s.x+q*0.06,s.y-0.1,T.half,T.tall-0.2); if(k<0){ s.vx=q*(up?Math.max(6,s.store):2); toAir(s); return; }
@@ -251,7 +256,7 @@ function vault(s,I,T,L){
 }
 function hang(s,I,T,L){
   s.vx=0; s.vy=0; s.x=s.x0; s.store=0; if(s.stT>0.35&&!s.twoHands&&handOf(s,1)<0&&handOf(s,2)<0){ s.hands[0]=s.hands[1]=3; s.twoHands=true; } s.hx2=s.hx+s.wd*0.3;
-  if(s.jbuf>0&&I.x===-s.wd){ leap(s,T,-s.wd,false); return; }
+  if(s.jbuf>0&&I.x===-s.wd){ leap(s,T,-s.wd); return; }
   if((s.jbuf>0||I.x===s.wd||I.y<0)&&s.stT>0.08){ s.jbuf=0; s.y0=s.y; touch(s,T,ID.WALL+s.wallB); go(s,ST.VAULT); grip(s,1); emit(s,EV.VAULT,s.hx,s.hy,0.4); return; }
   if(I.y>0||(I.x===-s.wd&&s.stT>0.15)){ s.cool=0.3; s.coolId=ID.WALL; toAir(s); }
 }

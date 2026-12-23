@@ -8,7 +8,14 @@ function rng(seed){ let a=(seed*2654435761+12345)>>>0; return ()=>{ a=(a+0x6D2B7
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 const rgba=(h,a)=>{ const c=typeof h==='string'?hex(h):h; return `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a===undefined?1:a})`; };
 const mixc=(a,b,t)=>{ a=typeof a==='string'?hex(a):a; b=typeof b==='string'?hex(b):b; return [mixn(a[0],b[0],t),mixn(a[1],b[1],t),mixn(a[2],b[2],t)]; };
-function canvas(w,h){ const c=document.createElement('canvas'); c.width=Math.max(1,Math.ceil(w)); c.height=Math.max(1,Math.ceil(h)); c.g=c.getContext('2d',{willReadFrequently:ART.soft}); return c; }
+function canvas(w,h,cpu){ const c=document.createElement('canvas'); c.width=Math.max(1,Math.ceil(w)); c.height=Math.max(1,Math.ceil(h)); c.g=c.getContext('2d',{willReadFrequently:!!(cpu||ART.soft)}); c.cpu=!!cpu; if(!cpu)c.addEventListener('contextlost',lost); return c; }
+// Pictures are borrowed and given back, never left for the browser to clean up: it does not notice how much graphics memory they hold.
+// Painting happens in ordinary memory (cpu), a slice at a time, and the finished picture is copied to the graphics card once.
+const shelf=new Map(); let made=0; function lost(){ ART.lost=(ART.lost||0)+1; if(ART.onlost)ART.onlost(); }
+function take(w,h,cpu){ w=Math.max(1,Math.ceil(w)); h=Math.max(1,Math.ceil(h)); const a=shelf.get(w+'x'+h+(cpu?'c':'')); if(a&&a.length){ const c=a.pop(), g=c.g; g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.clearRect(0,0,w,h); return c; } if(!cpu){ made+=w*h*4/1048576; if(made>ART.peak)ART.peak=made; } return canvas(w,h,cpu); }
+function give(c){ if(!c)return; const k=c.width+'x'+c.height+(c.cpu?'c':''); let a=shelf.get(k); if(!a)shelf.set(k,a=[]); if(a.length<(c.cpu?2:6))a.push(c); else { if(!c.cpu)made-=c.width*c.height*4/1048576; c.width=c.height=0; } }
+function keep(c){ if(!c)return null; const d=take(c.width,c.height), g=d.g; g.globalCompositeOperation='copy'; g.drawImage(c,0,0); g.globalCompositeOperation='source-over'; give(c); return d; }
+function empty(){ for(const a of shelf.values())for(const c of a){ if(!c.cpu)made-=c.width*c.height*4/1048576; c.width=c.height=0; } shelf.clear(); }
 const hash=i=>{ i=Math.imul(i^0x5bd1e995,0x27d4eb2d); i^=i>>>15; i=Math.imul(i,0x85ebca6b); i^=i>>>13; return (i>>>0)/4294967296; };
 // ---- the two moods the whole world is graded between
 const MOOD={
@@ -25,8 +32,8 @@ const ACTS=[
 const CUTS=[.145,.32,.50,.70,.865];
 const actAt=(L,x)=>{ const u=(x-L.bounds[0])/(L.bounds[2]-L.bounds[0]); let a=0; while(a<5&&u>CUTS[a])a++; return a; };
 let NOISE=null;
-function noiseTile(){ if(NOISE)return NOISE; const c=canvas(256,256), r=rng(5), d=c.g.createImageData(256,256); for(let i=0;i<65536;i++){ const v=r(), k=v<.5?0:255; d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=k; d.data[i*4+3]=Math.abs(v-.5)*70; } c.g.putImageData(d,0,0);
-  const e=canvas(256,256); e.g.drawImage(c,0,0); e.g.globalAlpha=.7; e.g.drawImage(c,0,0,128,128,0,0,256,256); e.g.globalAlpha=.5; e.g.drawImage(c,0,0,64,32,0,0,256,256); return NOISE=e; }
+function noiseTile(){ if(NOISE)return NOISE; const c=canvas(256,256,true), r=rng(5), d=c.g.createImageData(256,256); for(let i=0;i<65536;i++){ const v=r(), k=v<.5?0:255; d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=k; d.data[i*4+3]=Math.abs(v-.5)*70; } c.g.putImageData(d,0,0);
+  const e=canvas(256,256,true); e.g.drawImage(c,0,0); e.g.globalAlpha=.7; e.g.drawImage(c,0,0,128,128,0,0,256,256); e.g.globalAlpha=.5; e.g.drawImage(c,0,0,64,32,0,0,256,256); return NOISE=e; }
 function grain(g,w,h,a){ g.save(); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-atop'; g.globalAlpha=a; g.fillStyle=g.createPattern(noiseTile(),'repeat'); g.fillRect(0,0,w,h); g.restore(); }
 // a loaded brush: several hairs that run out at different lengths
 function brush(g,r,x0,y0,x1,y1,bow,w,col,a,hairs){ hairs=hairs||5; const dx=x1-x0, dy=y1-y0, L=Math.hypot(dx,dy)||1, nx=-dy/L, ny=dx/L; g.strokeStyle=rgba(col,a); g.lineCap='round';
@@ -83,8 +90,8 @@ function layerItems(L,k,VW){ const out=[], span=L.bounds[2]-L.bounds[0], end=spa
   for(let u=-3;u<end;u+=1.5)if(k&&r()<.75)put(u,3,(g,q,c)=>{ g.fillStyle=rgba(c); pad(g,q,0,.12,(.5+q()*1.1)*Z0[k],(.22+q()*.35)*Z0[k]); });
   for(let u=-3;u<end;u+=[9,.5,.42,.4][k])if(r()<.7)put(u,1.4,(g,q,c)=>{ g.strokeStyle=rgba(c); const l=(.5+q()*1.3)*Z0[k], b=(q()-.5)*l*.5; g.lineWidth=.03+.02*k*q(); g.beginPath(); g.moveTo(0,.2); g.quadraticCurveTo(b*.2,-l*.6,b,-l); g.stroke(); if(q()<.3){ g.lineWidth=.06+.03*k; g.beginPath(); g.moveTo(b*.8,-l*.86); g.lineTo(b*.97,-l*1.02); g.stroke(); } });
   return out; }
-function layerCell(items,k,ci,S,mood){ const j=layerJob(items,k,ci,S,mood); while(!j.step(1e9)); return j.c; }
-function layerJob(items,k,ci,S,mood){ const m=MOOD[mood], w=Math.round(LC*S), h=Math.round((TOPS[k]+BELOW)*S), c=canvas(w,h), g=c.g, x0=ci*LC; g.setTransform(S,0,0,S,-x0*S,TOPS[k]*S);
+function layerCell(items,k,ci,S,mood){ const j=layerJob(items,k,ci,S,mood); while(!j.step(1e9)); return keep(j.c); }
+function layerJob(items,k,ci,S,mood){ const m=MOOD[mood], w=Math.round(LC*S), h=Math.round((TOPS[k]+BELOW)*S), c=take(w,h,true), g=c.g, x0=ci*LC; g.setTransform(S,0,0,S,-x0*S,TOPS[k]*S);
   if(k===0){ const F=g.createLinearGradient(0,-3.4,0,-.5); F.addColorStop(0,rgba(m.mist,0)); F.addColorStop(1,rgba(m.mist,.95)); g.fillStyle=F; g.fillRect(x0,-3.4,LC,3.6); }
   let at=0; const one=it=>{ if(it.u+it.w<x0-1||it.u-it.w>x0+LC+1)return; const A=ACTS[it.a], col=mixc(m.L[k],mood==='dawn'?A.dawnTint:A.tint,[.08,.2,.32,.42][k]); g.save(); g.translate(it.u,0); it.f(g,rng(it.s),col,m.rim[k]); g.restore(); };
   const end=()=>{
@@ -157,8 +164,8 @@ function turf(g,r,x0,x1,gy,P,water,k){ const n=(x1-x0)*15*k|0; g.lineCap='round'
 // one cell of the play layer. Returns null when it holds nothing, so empty sky costs nothing
 const CELL=8;
 function playJob(items,ix,iy,S,which){ const x=ix*CELL, y=iy*CELL, q=[x,y,x+CELL,y+CELL], P=PLAY[which], n=Math.round(CELL*S), list=[]; for(const it of items)if(it.x1>x&&it.x0<x+CELL&&it.y1>y&&it.y0<y+CELL)list.push(it); if(!list.length)return null;
-  const c=canvas(n,n), g=c.g; let at=0; g.setTransform(S,0,0,S,-x*S,-y*S); return {c,step(ms){ const t=performance.now(); while(at<list.length){ const it=list[at++]; g.save(); it.f(g,P,rng(it.s),q); g.restore(); if(performance.now()-t>ms&&at<list.length)return false; } g.setTransform(1,0,0,1,0,0); grain(g,n,n,.17); return true; }}; }
-function playCell(items,ix,iy,S,which){ const j=playJob(items,ix,iy,S,which); if(!j)return null; while(!j.step(1e9)); return j.c; }
+  const c=take(n,n,true), g=c.g; let at=0; g.setTransform(S,0,0,S,-x*S,-y*S); return {c,step(ms){ const t=performance.now(); while(at<list.length){ const it=list[at++]; g.save(); it.f(g,P,rng(it.s),q); g.restore(); if(performance.now()-t>ms&&at<list.length)return false; } g.setTransform(1,0,0,1,0,0); grain(g,n,n,.17); return true; }}; }
+function playCell(items,ix,iy,S,which){ const j=playJob(items,ix,iy,S,which); if(!j)return null; while(!j.step(1e9)); return keep(j.c); }
 // a briar knot: a tangle across the road. Red thorns say keep off, the gold heart says hit here
 function paintKnot(w,h,S){ const pw=1.3, c=canvas((w+pw*2)*S,(h+.9)*S), g=c.g, r=rng(77); g.setTransform(S,0,0,S,pw*S,.6*S); const th=(p,k)=>{ for(let e=1;e<p.length-1;e+=2){ const a=p[e-1],b=p[e+1],d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/d,ny=(b[0]-a[0])/d,s=e%4===1?1:-1,l=.26+.2*r(); g.fillStyle='#e8431f'; g.strokeStyle='#0b1214'; g.lineWidth=.03; g.beginPath(); g.moveTo(p[e][0]-ny*.09,p[e][1]+nx*.09); g.lineTo(p[e][0]+nx*l*s,p[e][1]+ny*l*s); g.lineTo(p[e][0]+ny*.09,p[e][1]-nx*.09); g.closePath(); g.fill(); g.stroke(); } };
   for(let i=0;i<15;i++){ const y0=h-r()*h*.35, y1=r()*h*.5, x0=(r()-.1)*w*1.2, x1=(r()-.1)*w*1.2, p=curve(x0,Math.min(h,y0+1.2),w/2+(r()-.5)*4.6,(y0+y1)/2,x1,y1,12), col=['#1f4a44','#173a37','#2c5d50'][i%3]; if(i%2===0)th(p); limb(g,p,.42,.14,'#0b1214'); limb(g,p,.33,.09,col); limb(g,p.map(z=>[z[0]-.06,z[1]-.02]),.07,.03,'rgba(140,196,160,.55)'); if(i%2)th(p); }
@@ -176,5 +183,5 @@ function paintPetal(w,h,lit,flash){ const c=canvas(w*1.06,h*1.8), g=c.g, r=rng(3
   shape(); g.strokeStyle=lit?'#23401f':'#061718'; g.lineWidth=h*.05; g.stroke(); g.strokeStyle=flash?'#ffc53c':lit?'#fff3b0':'#5c9a86'; g.lineWidth=h*(flash?.13:.05); g.beginPath(); g.moveTo(w*.04,y+h*.06); g.bezierCurveTo(w*.2,y-h*.08,w*.7,y-h*.04,w*.99,y-h*.26); g.stroke(); return c; }
 function paintGlow(R,stops){ const c=canvas(R*2,R*2), g=c.g, G=g.createRadialGradient(R,R,0,R,R,R); for(const[a,col,al]of stops)G.addColorStop(a,rgba(col,al)); g.fillStyle=G; g.fillRect(0,0,R*2,R*2); return c; }
 function paintMist(w,h,col){ const c=canvas(w,h), g=c.g, r=rng(61); for(let i=0;i<26;i++){ const x=w*(.15+.7*r()), y=h*(.35+.3*r()), q=h*(.25+.25*r()); g.save(); g.translate(x,y); g.scale(3.2,1); const G=g.createRadialGradient(0,0,0,0,0,q); G.addColorStop(0,rgba(col,.12)); G.addColorStop(1,rgba(col,0)); g.fillStyle=G; g.fillRect(-q,-q,q*2,q*2); g.restore(); } return c; }
-Object.assign(ART,{TAU,clamp,mixn,rng,hash,hex,rgba,mixc,canvas,brush,limb,smooth,curve,pad,MOOD,ACTS,actAt,PAR,TOPS,BELOW,LC,CELL,PLAY,floorAt,topAt,waterOver,paintSky,paintSun,layerItems,layerCell,paintFront,playItems,playCell,playJob,layerJob,paintKnot,paintHusk,paintPetal,paintGlow,paintMist});
+ART.peak=0; Object.assign(ART,{take,give,keep,empty,TAU,clamp,mixn,rng,hash,hex,rgba,mixc,canvas,brush,limb,smooth,curve,pad,MOOD,ACTS,actAt,PAR,TOPS,BELOW,LC,CELL,PLAY,floorAt,topAt,waterOver,paintSky,paintSun,layerItems,layerCell,paintFront,playItems,playCell,playJob,layerJob,paintKnot,paintHusk,paintPetal,paintGlow,paintMist});
 }

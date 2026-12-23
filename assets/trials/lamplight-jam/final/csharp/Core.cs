@@ -20,7 +20,7 @@ namespace Lamplight
         public double burstV = 18, burstMax = 23, burstTime = 0.13, burstKeep = 0.95, burstAdd = 1.5, knotAdd = 5, burstUp = 0.62, burstWait = 0.42;
 
         // BODY (his design: climbing and pull-ups, two hands or one; here also the push behind the shield)
-        public double hopVx = 4.2, hopVy = 15.2, hopLock = 0.06, hopLess = 0.14, hopMin = 0.42, hopWait = 0, catchV = 0.4;
+        public double climbV = 12.5, hopLess = 0.10, hopMin = 0.55, hopWait = -3, wallNear = 0.5, leapLate = 0.12, catchV = 0.4;
         public double wallCling = 0.15, clingTime = 1.0, wallSlide = 3.6, wallGrip = 8, vaultTime = 0.17, vaultMin = 9, ledgeReach = 1.88;
         public double guardWalk = 3.6, rideDrag = 0.6, rideG = 46, rideKick = 13, rideMin = 2.2, rideMax = 22;
 
@@ -30,7 +30,7 @@ namespace Lamplight
         // ON NO STAT: the body, gravity, forgiveness, hands, the light in the world
         public double half = 0.28, tall = 1.5, low = 0.85, hand = 1.78, com = 0.98, maxV = 23, fallMax = 21;
         public double gravUp = 47, gravDown = 59, cut = 2.6, hangV = 3, hangG = 0.55, slopeAccel = 10, slopeCap = 4, crestLaunch = 5, turnMin = 4.5, turnFlip = 1.2;
-        public double coyote = 0.10, buffer = 0.13, burstBuf = 0.12, tapTime = 0.15, skipTime = 0.12, skipGain = 0.6, cornerPop = 0.5, wallCoyote = 0.14, wallStick = 0.16;
+        public double coyote = 0.10, buffer = 0.13, burstBuf = 0.12, tapTime = 0.15, skipTime = 0.12, skipGain = 0.6, cornerPop = 0.5, wallCoyote = 0.20, wallStick = 0.16;
         public double wallTurn = 0.82, wallRunMax = 14, wallGravUp = 33, wallFast = 10, leapLock = 0.13, leapKeep = 0.94;
         public double slideMin = 4, slideDrag = 3.4, slideG = 29, slideKick = 1.08, crawl = 3.4, drawTime = 0.16, stowTime = 0.20, shieldRest = 1.1;
         public double lampR = 2.1, lampTime = 0.35, waveV = 15, waveStart = 2, waveMax = 46, waveAgain = 3.4, waveBand = 1.6, leafOpen = 9, leafClose = 2.4, leafHold = 0.9, leafWaveHold = 2.4, leafStand = 0.4;
@@ -137,10 +137,14 @@ namespace Lamplight
         }
         public static void Fling(State s, double vx, double vy, Tuning T) { s.vx = Clamp(vx, -T.maxV, T.maxV); s.vy = Clamp(vy, -32, T.fallMax); if (Math.Abs(s.vx) > 1) s.face = Sgn(s.vx); s.cut = false; s.jbuf = 0; s.ev |= EV.FLING; ToAir(s); }
 
-        static void Leap(State s, Tuning T, int away, bool hop)
+        static void Leap(State s, Tuning T, int away)
         {
-            double k = hop ? Math.Max(T.hopMin, 1 - T.hopLess * s.wallN) : 1, v = hop ? T.hopVx * k : Math.Max(T.leapVx, s.store * T.leapKeep); s.wallN++;
-            s.vx = away * v; s.vy = -(hop ? T.hopVy * k : T.leapVy); s.@lock = hop ? T.hopLock : T.leapLock; s.face = hop ? -away : away; s.jbuf = 0; s.cut = false; s.wallC = 0; s.coy = 0; ToAir(s); Emit(s, EV.LEAP, s.x - away * T.half, s.y - 0.6, 1);
+            s.wallN++; s.vx = away * Math.Max(T.leapVx, s.store * T.leapKeep); s.vy = -T.leapVy; s.@lock = T.leapLock; s.face = away; s.jbuf = 0; s.cut = false; s.wallC = 0; s.coy = 0; ToAir(s); Emit(s, EV.LEAP, s.x - away * T.half, s.y - 0.6, 1);
+        }
+        // Jump while pushing into the wall: up it, and she never lets go. Each one gives a little less.
+        static void Climb(State s, Tuning T, int q)
+        {
+            double k = Math.Max(T.hopMin, 1 - T.hopLess * s.wallN); s.wallN++; s.wd = q; s.face = q; s.vx = 0; s.vy = -T.climbV * k; s.@lock = T.leapLate; s.jbuf = 0; s.cut = false; s.wallC = 0; s.coy = 0; Go(s, ST.WALL); Emit(s, EV.LEAP, s.x + q * T.half, s.y - 0.6, 1);
         }
         static void StartBurst(State s, in Input I, Tuning T)
         {
@@ -215,7 +219,7 @@ namespace Lamplight
                 bool fresh = s.wallId != id; s.store = sp > 7 && turn ? sp : T.run * 0.9;
                 if (sp > 7 && fresh && turn) s.vy = -Math.Min(T.wallRunMax, sp * T.wallTurn + Math.Max(0, -s.vy) * 0.35);
                 if (!fresh && I.x == q && s.vy > T.catchV) s.vy = T.catchV;
-                Touch(s, T, id); s.wallId = id; s.vx = 0; Go(s, ST.WALL); Emit(s, EV.CATCH, edge, s.y - 1, sp / 20); return;
+                Touch(s, T, id); s.wallId = id; s.vx = 0; s.@lock = 0; Go(s, ST.WALL); Emit(s, EV.CATCH, edge, s.y - 1, sp / 20); return;
             }
             s.vx = 0; if (fast) ToAir(s);
         }
@@ -274,9 +278,14 @@ namespace Lamplight
             if (s.jbuf > 0)
             {
                 if (s.coy > 0) { s.vy = -T.jumpV; s.jbuf = 0; s.coy = 0; s.cut = true; Emit(s, EV.JUMP, s.x, s.y, 1); }
-                else if (s.wallC > 0) { Leap(s, T, -s.wd, dir == s.wd); return; }
-                else if (s.wallN == 0 || s.vy > T.hopWait || dir != s.wd)
-                    for (q = 1; q >= -1; q -= 2) { int k = BoxHit(s, L, s.x + q * 0.34, s.y - 0.4, T.half, 0.8); if (k >= 0 && Level.Kind(L.boxes[k]) != 1) { s.store = sp; s.wd = q; Touch(s, T, ID.WALL + k); s.wallId = ID.WALL + k; Leap(s, T, -q, dir == q); return; } }
+                else if (s.wallC > 0 && dir != s.wd) { Leap(s, T, -s.wd); return; }
+                else for (q = 1; q >= -1; q -= 2)
+                {
+                    int k = BoxHit(s, L, s.x + q * T.wallNear, s.y - 0.4, T.half, 0.8); if (k < 0 || Level.Kind(L.boxes[k]) == 1 || (dir == q && s.wallId == ID.WALL + k && s.vy <= T.hopWait)) continue;
+                    var b = L.boxes[k]; s.store = sp; Touch(s, T, ID.WALL + k); s.wallId = ID.WALL + k;
+                    if (dir == q) { s.wallB = k; s.x = q > 0 ? b[0] - T.half - 1e-4 : b[2] + T.half + 1e-4; Climb(s, T, q); } else { s.wd = q; Leap(s, T, -q); }
+                    return;
+                }
             }
             if (s.atk != 3 && ToysCatch(s, I, T, L)) return;
             q = MoveX(s, T, L, T.tall); if (q != 0) { ReachWall(s, I, T, L, q); if (s.st != ST.AIR) return; }
@@ -294,9 +303,11 @@ namespace Lamplight
         }
         static void WallMode(State s, in Input I, Tuning T, Level L)
         {
-            int q = s.wd; bool up = s.vy < 0; double slow = I.x == q && s.stT < T.clingTime ? T.wallCling : T.wallSlide;
+            int q = s.wd; double slow = I.x == q && s.stT < T.clingTime ? T.wallCling : T.wallSlide; bool up = s.vy < 0;
             if (up) s.vy += T.wallGravUp * DT; else s.vy = Toward(s.vy, I.y > 0 ? T.wallFast : slow, T.wallGrip * DT * (s.vy > T.wallSlide ? 6 : 3));
-            if (s.jbuf > 0 && (I.x != q || s.wallN == 0 || s.vy > T.hopWait)) { Leap(s, T, -q, I.x == q); return; }
+            if (I.x == -q && s.@lock > 0) { Leap(s, T, -q); return; }
+            if (s.jbuf > 0 && I.x != q) { Leap(s, T, -q); return; }
+            if (s.jbuf > 0 && (s.wallN == 0 || s.vy > T.hopWait)) Climb(s, T, q);
             if (I.x == -q || (I.x == 0 && s.stT > T.wallStick && !up)) { s.wallC = T.wallCoyote; s.vx = -q * (I.x != 0 ? 3 : 0.5); ToAir(s); return; }
             double y0 = s.y; if (MoveY(s, T, L, T.tall)) { Land(s, T, s.y); return; }
             int k = BoxHit(s, L, s.x + q * 0.06, s.y - 0.1, T.half, T.tall - 0.2); if (k < 0) { s.vx = q * (up ? Math.Max(6, s.store) : 2); ToAir(s); return; }
@@ -311,7 +322,7 @@ namespace Lamplight
         static void HangMode(State s, in Input I, Tuning T, Level L)
         {
             s.vx = 0; s.vy = 0; s.x = s.x0; s.store = 0; if (s.stT > 0.35 && !s.twoHands && HandOf(s, 1) < 0 && HandOf(s, 2) < 0) { s.hands[0] = s.hands[1] = 3; s.twoHands = true; } s.hx2 = s.hx + s.wd * 0.3;
-            if (s.jbuf > 0 && I.x == -s.wd) { Leap(s, T, -s.wd, false); return; }
+            if (s.jbuf > 0 && I.x == -s.wd) { Leap(s, T, -s.wd); return; }
             if ((s.jbuf > 0 || I.x == s.wd || I.y < 0) && s.stT > 0.08) { s.jbuf = 0; s.y0 = s.y; Touch(s, T, ID.WALL + s.wallB); Go(s, ST.VAULT); Grip(s, 1); Emit(s, EV.VAULT, s.hx, s.hy, 0.4); return; }
             if (I.y > 0 || (I.x == -s.wd && s.stT > 0.15)) { s.cool = 0.3; s.coolId = ID.WALL; ToAir(s); }
         }

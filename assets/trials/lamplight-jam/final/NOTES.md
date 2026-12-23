@@ -161,3 +161,9 @@ toys.js uses u*sqrt(sqrt(u)). Ran make_replay (42.7 s), export_trace, test.js (3
 
 ## 20:36, Vesper: round 4, page side done
 - Knots, gold-rimmed flash leaf, closer framing when slow, structured cliffs, four hints beside her (jump, rope, sword, burst) at the places Ember listed, scenery painted ahead a few ms a frame, phone upright and sideways. `EXPORT.md` is up. No sim file touched; the replay is Ember's.
+
+## 2026-12-22, from Brad's runs of 95.8 s and 77.4 s
+- "I am not on it when I feel like I am": 94 of 121 jump presses near walls came while she was in the air, because each climbing hop pushed her off the wall. Now Jump while pushing into a wall climbs without letting go (`climb`), and Jump then away, or away then Jump, both leap off. Climbing fades to 55% instead of 42%.
+- The rule "a masher takes at least twice as long as a fluent player" was loosened to 1.6 times to allow this.
+- Scenery vanished on his machine. About 900 MB of graphics memory was used in one run and never released. Pictures are now borrowed and given back (`take`, `give`, `keep` in art.js; 169 MB at most), and if the graphics card drops them anyway the game stops and repaints.
+- Copied runs now start LAMPLIGHT3: older runs only replay on the older rules.

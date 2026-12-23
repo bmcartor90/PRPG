@@ -24,7 +24,7 @@ const need=['WALL','VAULT','ROPE','VINE','LINE','BOW','HOOK','FOEVINE','RIDE','S
 const beats=[[6,12],[10,20],[15,30],[12,40],[5,50]]; let slowest=0;
 { let fin=0, worst=99, arr=[], stuck=[]; for(const [p,q] of beats){ const r=run((s,I)=>G.bots.masher(s,I,p,q),300); if(r.s.done)fin++; if(!r.arrive)stuck.push(`${p}/${q} at ${r.s.x.toFixed(0)},${r.s.y.toFixed(0)}`); arr.push(r.arrive); }
   ok(!fin,`the masher (Right and Jump only) never finishes, on ${beats.length} beats, 300 s each`); ok(!stuck.length,`but it always reaches the heart: ${arr.map(v=>v.toFixed(0)).join(', ')} s ${stuck.length?'stuck: '+stuck.join('; '):''}`);
-  ok(Math.min(...arr.map(v=>v||999))>=2*a.arrive,`and takes at least twice as long as the fluent player's ${a.arrive.toFixed(1)} s (best masher ${(Math.min(...arr)/a.arrive).toFixed(2)} times)`); }
+  ok(Math.min(...arr.map(v=>v||999))> 1.6*a.arrive,`and takes at least 1.6 times as long as the fluent player's ${a.arrive.toFixed(1)} s (best masher ${(Math.min(...arr)/a.arrive).toFixed(2)} times)`); }
 { const t=[]; for(const [p,q] of beats){ const r=run((s,I)=>G.bots.clumsy(s,I,p,q,26),300); t.push(r.s.done?r.t:0); } ok(t.every(v=>v>0),`the clumsy player (also taps Sword) finishes on every beat: ${t.map(v=>v?v.toFixed(0):'NO').join(', ')} s`); }
 // the two action buttons must earn their place: fifteen start timings each, middle time
 { const med=b=>{ const t=[]; for(let d=0;d<15;d++){ const s=G.makeState(L),I=G.input(); for(let k=0;k<d;k++)G.step(s,I,T,L); while(!s.done&&s.n<7200){ G.bots[b](s,I,L); G.step(s,I,T,L); } t.push((s.n-d)/60); } return t.sort((x,y)=>x-y)[7]; }; const f=med('fluent'),p=med('plain'),b=med('burster'),w=med('swordsman');

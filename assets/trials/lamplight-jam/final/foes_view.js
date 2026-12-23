@@ -12,7 +12,7 @@ const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const q={n:-1,seen:false,fk:new Float32Array(NF),ft:new Float32Array(NF),hp:new Float32Array(NF),fd:new Float32Array(NF),atk:0,st:0,face:1,obj:-1,cut:0,cutF:1,flash:new Float32Array(NF),at:0};
 let bits=[], rings=[], gate=0;
 let wait=null;
-function load(){ if(!wait)wait=new Promise(done=>{ img=new Image(); img.onerror=()=>done(); img.onload=()=>{ for(let k=0;k<2;k++){ const f=A.vbody[k], c=document.createElement('canvas'); c.width=40; c.height=192; const g=c.getContext('2d'); for(const y of[0,128])g.drawImage(img,f[0]+f[4]-20,f[1]+1,40,128,0,y,40,128); ropes[k]=c; } halo=glow('255,197,60'); haloR=glow('232,67,31'); ready=true; done(); }; img.src='foes.png'; }); return wait; }
+function load(again){ if(again)wait=null; if(!wait)wait=new Promise(done=>{ img=new Image(); img.onerror=()=>done(); img.onload=()=>{ for(let k=0;k<2;k++){ const f=A.vbody[k], c=document.createElement('canvas'); c.width=40; c.height=192; const g=c.getContext('2d'); for(const y of[0,128])g.drawImage(img,f[0]+f[4]-20,f[1]+1,40,128,0,y,40,128); ropes[k]=c; } halo=glow('255,197,60'); haloR=glow('232,67,31'); ready=true; done(); }; img.src='foes.png'; }); return wait; }
 function glow(c){ const o=document.createElement('canvas'); o.width=o.height=128; const g=o.getContext('2d'), r=g.createRadialGradient(64,64,0,64,64,64); r.addColorStop(0,`rgba(${c},.55)`); r.addColorStop(.4,`rgba(${c},.2)`); r.addColorStop(1,`rgba(${c},0)`); g.fillStyle=r; g.fillRect(0,0,128,128); return o; }
 const F=(n,i)=>{ const a=A[n]; return a[lim(i|0,0,a.length-1)]; };
 function spr(f,sc){ const k=(sc||1)/PX; W.drawImage(img,f[0],f[1],f[2],f[3],-f[4]*k,-f[5]*k,f[2]*k,f[3]*k); }
